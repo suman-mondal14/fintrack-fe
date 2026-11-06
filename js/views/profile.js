@@ -1,0 +1,924 @@
+/**
+ * Profile & Financial Planning View Controller
+ * Fully integrated with expense-tracker-be (/api/auth/profile & /api/finances)
+ * Clean empty state cards with Add buttons when collections have no data (no dummy/mock data)
+ */
+
+window.ProfileView = {
+  container: null,
+  tempEmis: [],
+  tempInvestments: [],
+  tempWishExpenses: [],
+  isLoading: false,
+
+  getContainer() {
+    if (!this.container) {
+      this.container = document.getElementById('profile-view');
+    }
+    return this.container;
+  },
+
+  async init() {
+    this.getContainer();
+    await this.loadAllBackendData();
+    this.render();
+  },
+
+  /**
+   * Load personal details and financial profile from backend APIs
+   * If there is no data in the database collection, arrays remain empty []
+   */
+  async loadAllBackendData() {
+    if (!window.AuthService || !window.AuthService.isAuthenticated()) {
+      return;
+    }
+
+    try {
+      this.isLoading = true;
+
+      // 1. Fetch Personal Details (GET /api/auth/profile)
+      await window.AuthService.fetchProfile().catch(e => console.warn('Auth profile fetch:', e.message));
+
+      // 2. Fetch Financial Plan (GET /api/finances)
+      const finProfile = await window.FinancialService.getProfile().catch(e => console.warn('Fin profile fetch:', e.message));
+
+      if (finProfile) {
+        // Initialize working arrays strictly from backend document
+        this.tempEmis = Array.isArray(finProfile.emis) ? JSON.parse(JSON.stringify(finProfile.emis)) : [];
+        const rawInvs = Array.isArray(finProfile.investments) ? finProfile.investments : [];
+        this.tempInvestments = JSON.parse(JSON.stringify(rawInvs));
+        this.tempWishExpenses = Array.isArray(finProfile.wishExpenses) ? JSON.parse(JSON.stringify(finProfile.wishExpenses)) : [];
+      } else {
+        // No dummy data! Initialize strictly with empty arrays or existing local state
+        const stateProfile = window.AppState.profile || {};
+        this.tempEmis = Array.isArray(stateProfile.emis) ? JSON.parse(JSON.stringify(stateProfile.emis)) : [];
+        const rawInvs = Array.isArray(stateProfile.investments) ? stateProfile.investments : [];
+        this.tempInvestments = JSON.parse(JSON.stringify(rawInvs));
+        this.tempWishExpenses = Array.isArray(stateProfile.wishExpenses) ? JSON.parse(JSON.stringify(stateProfile.wishExpenses)) : [];
+      }
+    } finally {
+      this.isLoading = false;
+    }
+  },
+
+  render() {
+    const container = this.getContainer();
+    if (!container) return;
+
+    const profile = window.AppState.profile || {};
+    const personal = profile.personal || {};
+    const income = Number(profile.income) || 0;
+    const pocketMoney = Number(profile.allocations?.pocketMoney) || 0;
+
+    const totalEmis = this.calculateEmiTotal();
+    const totalInvestments = this.calculateInvestmentTotal();
+    const totalWish = this.calculateWishTotal();
+    const totalCommitted = totalEmis + totalInvestments + pocketMoney + totalWish;
+    const unallocated = income - totalCommitted;
+
+    container.innerHTML = `
+      <div class="profile-container">
+        <!-- PROFILE HERO -->
+        <div class="profile-hero">
+          <div class="profile-hero-left">
+            <div class="profile-avatar-large" id="profile-avatar-badge">
+              ${window.AppUtils.getInitials(personal.name || 'User')}
+            </div>
+            <div class="profile-hero-meta">
+              <h2 id="profile-display-name">${window.AppUtils.escapeHtml(personal.name || 'Your Profile')}</h2>
+              <p class="text-secondary" id="profile-display-email">${window.AppUtils.escapeHtml(personal.email || 'Configure your personal & financial details')}</p>
+            </div>
+          </div>
+          <div class="profile-hero-actions">
+            <button type="button" id="btn-profile-logout" class="btn btn-secondary btn-sm" title="Log out from your cloud account">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+              Sign Out
+            </button>
+            <button type="button" id="btn-save-profile-top" class="btn btn-primary btn-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+              Save All Changes
+            </button>
+          </div>
+        </div>
+
+        <form id="profile-form">
+          <div class="profile-layout-grid">
+            <!-- LEFT COLUMN: FORM SECTIONS -->
+            <div class="flex flex-col gap-6">
+
+              <!-- SECTION A: PERSONAL DETAILS (PUT /api/auth/profile) -->
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                      </svg>
+                      Personal Details
+                    </h3>
+                    <p class="card-subtitle">User account identity synced via /api/auth/profile</p>
+                  </div>
+                  <span class="badge badge-cyan">Section A</span>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="profile-name">
+                    Full Name / Username *
+                    <span class="label-hint">Saved to User model</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="profile-name"
+                    name="name"
+                    class="form-input"
+                    value="${window.AppUtils.escapeHtml(personal.name || '')}"
+                    placeholder="Enter your full name"
+                    required
+                  />
+                </div>
+
+                <div class="grid-cols-2">
+                  <div class="form-group">
+                    <label class="form-label" for="profile-phone">
+                      Phone Number *
+                      <span class="label-hint">Saved to User model</span>
+                    </label>
+                    <input
+                      type="tel"
+                      id="profile-phone"
+                      name="phone"
+                      class="form-input font-mono"
+                      value="${window.AppUtils.escapeHtml(personal.phone || '')}"
+                      placeholder="e.g. +91 9876543210"
+                      required
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="profile-email">
+                      Email Address (Account ID)
+                      <span class="label-hint">Primary Key</span>
+                    </label>
+                    <input
+                      type="email"
+                      id="profile-email"
+                      name="email"
+                      class="form-input"
+                      value="${window.AppUtils.escapeHtml(personal.email || '')}"
+                      readonly
+                      style="background-color: var(--bg-surface-subtle); cursor: not-allowed;"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION B: MONTHLY INCOME & FIXED EMIs (FinancialProfile.monthlyIncome & emis) -->
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <line x1="12" y1="1" x2="12" y2="23"></line>
+                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                      </svg>
+                      Monthly Income & Fixed EMI(s)
+                    </h3>
+                    <p class="card-subtitle">Monthly salary & mandatory fixed loan commitments</p>
+                  </div>
+                  <span class="badge badge-primary">Section B</span>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="profile-income">
+                    Monthly Salary / Inflow (₹) *
+                    <span class="label-hint">Field: monthlyIncome</span>
+                  </label>
+                  <div class="input-affix-wrapper">
+                    <span class="affix-prefix">₹</span>
+                    <input
+                      type="number"
+                      id="profile-income"
+                      name="monthlyIncome"
+                      class="form-input font-mono font-semibold"
+                      value="${income}"
+                      min="0"
+                      step="100"
+                      placeholder="0"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <!-- Fixed EMIs Dynamic List -->
+                <div style="margin-top: 1.25rem;">
+                  <div class="plan-section-header">
+                    <div>
+                      <h4>Fixed Monthly EMIs</h4>
+                      <p>Title, Amount (₹) and Due Date</p>
+                    </div>
+                    <button type="button" id="btn-add-emi-row" class="btn btn-secondary btn-sm">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                      </svg>
+                      Add EMI
+                    </button>
+                  </div>
+
+                  <div id="emi-rows-container" class="plan-list-wrapper">
+                    ${this.renderEmiRows()}
+                  </div>
+
+                  <div class="plan-total-bar danger">
+                    <span>Total Fixed EMIs:</span>
+                    <span id="emi-total-display" class="font-mono">${window.AppUtils.formatCurrency(totalEmis)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION C: POCKET MONEY & WISH EXPENSES (pocketMoneyAllocation & wishExpenses) -->
+              <div class="card" style="border-color: var(--primary-400); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.08);">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title text-primary">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <path d="M16 10a4 4 0 0 1-8 0"></path>
+                      </svg>
+                      Pocket Money & Wish Expenses
+                    </h3>
+                    <p class="card-subtitle">Active flexible spending pool for shopping and day-to-day cash</p>
+                  </div>
+                  <span class="badge badge-success">Section C</span>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="alloc-pocket">
+                    Pocket Money Allowance (₹) *
+                    <span class="label-hint">Field: pocketMoneyAllocation</span>
+                  </label>
+                  <div class="input-affix-wrapper">
+                    <span class="affix-prefix">₹</span>
+                    <input
+                      type="number"
+                      id="alloc-pocket"
+                      name="pocketMoneyAllocation"
+                      class="form-input font-mono font-semibold"
+                      value="${pocketMoney}"
+                      min="0"
+                      step="100"
+                      placeholder="0"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <!-- Wish Expenses Dynamic List -->
+                <div style="margin-top: 1.25rem;">
+                  <div class="plan-section-header">
+                    <div>
+                      <h4>Wish Expenses (Amazon, Flipkart, Wishlist)</h4>
+                      <p>Title, Estimated Amount (₹) and Priority</p>
+                    </div>
+                    <button type="button" id="btn-add-wish-row" class="btn btn-secondary btn-sm">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                      </svg>
+                      Add Wish Item
+                    </button>
+                  </div>
+
+                  <div id="wish-rows-container" class="plan-list-wrapper">
+                    ${this.renderWishRows()}
+                  </div>
+
+                  <div class="plan-total-bar warning">
+                    <span>Total Estimated Wish Expenses:</span>
+                    <span id="wish-total-display" class="font-mono">${window.AppUtils.formatCurrency(totalWish)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION D: INVESTMENTS & SAVINGS (investments) -->
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title text-primary">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                      </svg>
+                      Investments & Savings
+                    </h3>
+                    <p class="card-subtitle">Wealth building plans (Post Office, Mutual Funds, Stocks, RD, PPF)</p>
+                  </div>
+                  <span class="badge badge-purple">Section D</span>
+                </div>
+
+                <div class="plan-section-header">
+                  <div>
+                    <h4>Investments & Recurring Deposits</h4>
+                    <p>Post Office, Mutual Funds, Bank RD, Stocks, Chit Funds, PPF</p>
+                  </div>
+                  <button type="button" id="btn-add-inv-row" class="btn btn-secondary btn-sm">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    Add Investment / Plan
+                  </button>
+                </div>
+
+                <div id="inv-rows-container" class="plan-list-wrapper">
+                  ${this.renderInvestmentRows()}
+                </div>
+
+                <div class="plan-total-bar primary">
+                  <span>Total Monthly Investments:</span>
+                  <span id="inv-total-display" class="font-mono">${window.AppUtils.formatCurrency(totalInvestments)}</span>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN: LIVE FINANCIAL HEALTH SIDEBAR -->
+            <div class="financial-summary-card">
+              <div class="summary-header">
+                <h3>Monthly Budget Balance</h3>
+                <p>Calculated live from MongoDB financial plan</p>
+              </div>
+
+              <div class="summary-row">
+                <span class="label">Gross Income / Salary:</span>
+                <span id="summary-income" class="value text-success">${window.AppUtils.formatCurrency(income)}</span>
+              </div>
+
+              <div class="summary-row">
+                <span class="label">(-) Fixed EMIs:</span>
+                <span id="summary-emis" class="value text-danger">- ${window.AppUtils.formatCurrency(totalEmis)}</span>
+              </div>
+
+              <div class="summary-row">
+                <span class="label">(-) Pocket Money:</span>
+                <span id="summary-pocket" class="value text-warning">- ${window.AppUtils.formatCurrency(pocketMoney)}</span>
+              </div>
+
+              <div class="summary-row">
+                <span class="label">(-) Wish Shopping (Est.):</span>
+                <span id="summary-wish" class="value text-warning">- ${window.AppUtils.formatCurrency(totalWish)}</span>
+              </div>
+
+              <div class="summary-row">
+                <span class="label">(-) Investments & Savings:</span>
+                <span id="summary-inv-sav" class="value text-primary">- ${window.AppUtils.formatCurrency(totalInvestments)}</span>
+              </div>
+
+              <div class="summary-row total-surplus">
+                <span class="label"><strong>Savings:</strong></span>
+                <span id="summary-unallocated" class="value font-bold" style="color: ${unallocated >= 0 ? '#34d399' : '#f87171'}">
+                  ${window.AppUtils.formatCurrency(unallocated)}
+                </span>
+              </div>
+
+              <p id="summary-savings-note" style="font-size: 0.775rem; color: rgba(255,255,255,0.65); margin-top: 1rem;">
+                ${unallocated >= 0
+                  ? '✅ Balanced budget! Any surplus remains as safe liquid savings.'
+                  : '⚠️ Total commitments exceed monthly income. Please adjust your allocations.'}
+              </p>
+
+              <button type="submit" id="btn-save-profile-bottom" class="btn btn-primary" style="width: 100%; margin-top: 1.5rem; justify-content: center;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                  <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                Save All Financial Details
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    `;
+
+    this.bindEvents();
+  },
+
+  // ---------------- Subdocument Calculations ---------------- //
+
+  calculateEmiTotal() {
+    return this.tempEmis.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  },
+
+  calculateInvestmentTotal() {
+    return this.tempInvestments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  },
+
+  calculateWishTotal() {
+    return this.tempWishExpenses.reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
+  },
+
+  // ---------------- Dynamic Add Actions ---------------- //
+
+  addEmiRow() {
+    this.syncTempArraysFromDom();
+    this.tempEmis.push({ title: '', amount: 0, dueDate: '5th of month' });
+    const emiContainer = document.getElementById('emi-rows-container');
+    if (emiContainer) emiContainer.innerHTML = this.renderEmiRows();
+    this.bindDynamicListeners();
+    this.updateLiveSummary();
+
+    // Auto focus newly added title input
+    const inputs = emiContainer?.querySelectorAll('.emi-title-input');
+    if (inputs && inputs.length > 0) {
+      inputs[inputs.length - 1].focus();
+    }
+  },
+
+  addWishRow() {
+    this.syncTempArraysFromDom();
+    this.tempWishExpenses.push({ title: '', estimatedAmount: 0, priority: 'Medium' });
+    const wishContainer = document.getElementById('wish-rows-container');
+    if (wishContainer) wishContainer.innerHTML = this.renderWishRows();
+    this.bindDynamicListeners();
+    this.updateLiveSummary();
+
+    // Auto focus newly added title input
+    const inputs = wishContainer?.querySelectorAll('.wish-title-input');
+    if (inputs && inputs.length > 0) {
+      inputs[inputs.length - 1].focus();
+    }
+  },
+
+  addInvestmentRow() {
+    this.syncTempArraysFromDom();
+    this.tempInvestments.push({ title: '', amount: 0, frequency: 'Monthly' });
+    const invContainer = document.getElementById('inv-rows-container');
+    if (invContainer) invContainer.innerHTML = this.renderInvestmentRows();
+    this.bindDynamicListeners();
+    this.updateLiveSummary();
+
+    // Auto focus newly added title input
+    const inputs = invContainer?.querySelectorAll('.inv-title-input');
+    if (inputs && inputs.length > 0) {
+      inputs[inputs.length - 1].focus();
+    }
+  },
+
+  // ---------------- Subdocument Row Renderers with Empty States ---------------- //
+
+  renderEmiRows() {
+    if (!this.tempEmis || this.tempEmis.length === 0) {
+      return `
+        <div class="empty-plan-card btn-trigger-add-emi" title="Click to add your first EMI">
+          <div class="empty-plan-content">
+            <div class="empty-plan-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                <line x1="1" y1="10" x2="23" y2="10"></line>
+              </svg>
+            </div>
+            <div class="empty-plan-text">
+              <h5>No Fixed EMIs Added</h5>
+              <p>No loans or fixed monthly commitments saved in this collection. Click "+ Add EMI" above to add one.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return this.tempEmis.map((emi, index) => `
+      <div class="plan-item-row" data-emi-index="${index}">
+        <input
+          type="text"
+          class="form-input col-title emi-title-input"
+          value="${window.AppUtils.escapeHtml(emi.title || '')}"
+          placeholder="e.g. Car / Education Loan"
+          required
+        />
+        <div class="input-affix-wrapper col-amount">
+          <span class="affix-prefix">₹</span>
+          <input
+            type="number"
+            class="form-input font-mono font-semibold emi-amount-input"
+            value="${Number(emi.amount) || 0}"
+            min="0"
+            step="100"
+            placeholder="0"
+            required
+          />
+        </div>
+        <input
+          type="text"
+          class="form-input col-meta emi-due-input"
+          value="${window.AppUtils.escapeHtml(emi.dueDate || '5th of month')}"
+          placeholder="Due date (e.g. 5th)"
+          required
+        />
+        <button type="button" class="btn-icon delete-btn col-delete btn-remove-emi" data-index="${index}" title="Remove EMI">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+    `).join('');
+  },
+
+  renderWishRows() {
+    if (!this.tempWishExpenses || this.tempWishExpenses.length === 0) {
+      return `
+        <div class="empty-plan-card btn-trigger-add-wish" title="Click to add a wish purchase">
+          <div class="empty-plan-content">
+            <div class="empty-plan-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <path d="M16 10a4 4 0 0 1-8 0"></path>
+              </svg>
+            </div>
+            <div class="empty-plan-text">
+              <h5>No Wish Expenses Added</h5>
+              <p>Plan shopping from Amazon, Flipkart or upcoming wishlist purchases. Click "+ Add Wish Item" above to add one.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return this.tempWishExpenses.map((w, index) => `
+      <div class="plan-item-row" data-wish-index="${index}">
+        <input
+          type="text"
+          class="form-input col-title wish-title-input"
+          value="${window.AppUtils.escapeHtml(w.title || '')}"
+          placeholder="e.g. Amazon / Flipkart Wishlist Item"
+          required
+        />
+        <div class="input-affix-wrapper col-amount">
+          <span class="affix-prefix">₹</span>
+          <input
+            type="number"
+            class="form-input font-mono font-semibold wish-amount-input"
+            value="${Number(w.estimatedAmount) || 0}"
+            min="0"
+            step="100"
+            placeholder="0"
+            required
+          />
+        </div>
+        <select class="form-select col-meta wish-priority-select">
+          <option value="High" ${w.priority === 'High' ? 'selected' : ''}>High Priority</option>
+          <option value="Medium" ${w.priority === 'Medium' || !w.priority ? 'selected' : ''}>Medium Priority</option>
+          <option value="Low" ${w.priority === 'Low' ? 'selected' : ''}>Low Priority</option>
+        </select>
+        <button type="button" class="btn-icon delete-btn col-delete btn-remove-wish" data-index="${index}" title="Remove Wish Item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+    `).join('');
+  },
+
+  renderInvestmentRows() {
+    if (!this.tempInvestments || this.tempInvestments.length === 0) {
+      return `
+        <div class="empty-plan-card btn-trigger-add-inv" title="Click to add an investment or savings plan">
+          <div class="empty-plan-content">
+            <div class="empty-plan-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+              </svg>
+            </div>
+            <div class="empty-plan-text">
+              <h5>No Investments Configured</h5>
+              <p>Add Post Office schemes, mutual funds, stocks, PPF or recurring savings goals. Click "+ Add Investment / Plan" above to add one.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return this.tempInvestments.map((inv, index) => `
+      <div class="plan-item-row" data-inv-index="${index}">
+        <input
+          type="text"
+          class="form-input col-title inv-title-input"
+          value="${window.AppUtils.escapeHtml(inv.title || '')}"
+          placeholder="e.g. Post Office RD, Mutual Fund, PPF"
+          required
+        />
+        <div class="input-affix-wrapper col-amount">
+          <span class="affix-prefix">₹</span>
+          <input
+            type="number"
+            class="form-input font-mono font-semibold inv-amount-input"
+            value="${Number(inv.amount) || 0}"
+            min="0"
+            step="100"
+            placeholder="0"
+            required
+          />
+        </div>
+        <select class="form-select col-meta inv-freq-select">
+          <option value="Monthly" ${inv.frequency === 'Monthly' || !inv.frequency ? 'selected' : ''}>Monthly</option>
+          <option value="Quarterly" ${inv.frequency === 'Quarterly' ? 'selected' : ''}>Quarterly</option>
+          <option value="Half-Yearly" ${inv.frequency === 'Half-Yearly' ? 'selected' : ''}>Half-Yearly</option>
+          <option value="Annual" ${inv.frequency === 'Annual' ? 'selected' : ''}>Annual</option>
+          <option value="One-time" ${inv.frequency === 'One-time' ? 'selected' : ''}>One-time</option>
+        </select>
+        <button type="button" class="btn-icon delete-btn col-delete btn-remove-inv" data-index="${index}" title="Remove Investment">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+    `).join('');
+  },
+
+  // ---------------- Live Real-Time Summary Calculation ---------------- //
+
+  updateLiveSummary() {
+    this.syncTempArraysFromDom();
+
+    const incomeInput = document.getElementById('profile-income');
+    const pocketInput = document.getElementById('alloc-pocket');
+
+    const income = parseFloat(incomeInput?.value) || 0;
+    const pocket = parseFloat(pocketInput?.value) || 0;
+    const emisTotal = this.calculateEmiTotal();
+    const invTotal = this.calculateInvestmentTotal();
+    const wishTotal = this.calculateWishTotal();
+
+    const committed = emisTotal + invTotal + pocket + wishTotal;
+    const unallocated = income - committed;
+
+    const emiDisplay = document.getElementById('emi-total-display');
+    if (emiDisplay) emiDisplay.textContent = window.AppUtils.formatCurrency(emisTotal);
+
+    const wishDisplay = document.getElementById('wish-total-display');
+    if (wishDisplay) wishDisplay.textContent = window.AppUtils.formatCurrency(wishTotal);
+
+    const invDisplay = document.getElementById('inv-total-display');
+    if (invDisplay) invDisplay.textContent = window.AppUtils.formatCurrency(invTotal);
+
+    const sumIncome = document.getElementById('summary-income');
+    if (sumIncome) sumIncome.textContent = window.AppUtils.formatCurrency(income);
+
+    const sumEmis = document.getElementById('summary-emis');
+    if (sumEmis) sumEmis.textContent = `- ${window.AppUtils.formatCurrency(emisTotal)}`;
+
+    const sumPocket = document.getElementById('summary-pocket');
+    if (sumPocket) sumPocket.textContent = `- ${window.AppUtils.formatCurrency(pocket)}`;
+
+    const sumWish = document.getElementById('summary-wish');
+    if (sumWish) sumWish.textContent = `- ${window.AppUtils.formatCurrency(wishTotal)}`;
+
+    const sumInv = document.getElementById('summary-inv-sav');
+    if (sumInv) sumInv.textContent = `- ${window.AppUtils.formatCurrency(invTotal)}`;
+
+    const sumUnalloc = document.getElementById('summary-unallocated');
+    if (sumUnalloc) {
+      sumUnalloc.textContent = window.AppUtils.formatCurrency(unallocated);
+      sumUnalloc.style.color = unallocated >= 0 ? '#34d399' : '#f87171';
+    }
+
+    const savingsNote = document.getElementById('summary-savings-note');
+    if (savingsNote) {
+      savingsNote.textContent = unallocated >= 0
+        ? '✅ Balanced budget! Any surplus remains as safe liquid savings.'
+        : '⚠️ Total commitments exceed monthly income. Please adjust your allocations.';
+    }
+  },
+
+  syncTempArraysFromDom() {
+    const container = this.getContainer();
+    if (!container) return;
+
+    // 1. Sync EMIs
+    const emiRows = container.querySelectorAll('.plan-item-row[data-emi-index]');
+    const updatedEmis = [];
+    emiRows.forEach(row => {
+      const title = row.querySelector('.emi-title-input')?.value.trim();
+      const amount = parseFloat(row.querySelector('.emi-amount-input')?.value) || 0;
+      const dueDate = row.querySelector('.emi-due-input')?.value.trim() || '5th of month';
+      if (title) updatedEmis.push({ title, amount, dueDate });
+    });
+    this.tempEmis = updatedEmis;
+
+    // 2. Sync Wish Expenses
+    const wishRows = container.querySelectorAll('.plan-item-row[data-wish-index]');
+    const updatedWishes = [];
+    wishRows.forEach(row => {
+      const title = row.querySelector('.wish-title-input')?.value.trim();
+      const estimatedAmount = parseFloat(row.querySelector('.wish-amount-input')?.value) || 0;
+      const priority = row.querySelector('.wish-priority-select')?.value || 'Medium';
+      if (title) updatedWishes.push({ title, estimatedAmount, priority });
+    });
+    this.tempWishExpenses = updatedWishes;
+
+    // 3. Sync Investments
+    const invRows = container.querySelectorAll('.plan-item-row[data-inv-index]');
+    const updatedInvs = [];
+    invRows.forEach(row => {
+      const title = row.querySelector('.inv-title-input')?.value.trim();
+      const amount = parseFloat(row.querySelector('.inv-amount-input')?.value) || 0;
+      const frequency = row.querySelector('.inv-freq-select')?.value || 'Monthly';
+      if (title) updatedInvs.push({ title, amount, frequency });
+    });
+    this.tempInvestments = updatedInvs;
+  },
+
+  bindEvents() {
+    const container = this.getContainer();
+    if (!container) return;
+
+    const form = document.getElementById('profile-form');
+    const btnAddEmi = document.getElementById('btn-add-emi-row');
+    const btnAddWish = document.getElementById('btn-add-wish-row');
+    const btnAddInv = document.getElementById('btn-add-inv-row');
+    const btnSaveTop = document.getElementById('btn-save-profile-top');
+    const btnProfileLogout = document.getElementById('btn-profile-logout');
+
+    if (btnProfileLogout) {
+      btnProfileLogout.onclick = () => window.AppNavigation.handleLogout();
+    }
+
+    // Add EMI item from header button
+    if (btnAddEmi) {
+      btnAddEmi.onclick = () => this.addEmiRow();
+    }
+
+    // Add Wish item from header button
+    if (btnAddWish) {
+      btnAddWish.onclick = () => this.addWishRow();
+    }
+
+    // Add Investment item from header button
+    if (btnAddInv) {
+      btnAddInv.onclick = () => this.addInvestmentRow();
+    }
+
+    // Live inputs calculation
+    const liveInputs = container.querySelectorAll('input, select');
+    liveInputs.forEach(input => {
+      input.addEventListener('input', () => this.updateLiveSummary());
+    });
+
+    this.bindDynamicListeners();
+
+    // Save All Profile & Financial Data
+    const handleSave = async () => {
+      this.syncTempArraysFromDom();
+
+      const name = document.getElementById('profile-name')?.value.trim();
+      const phone = document.getElementById('profile-phone')?.value.trim();
+      const monthlyIncome = parseFloat(document.getElementById('profile-income')?.value) || 0;
+      const pocketMoneyAllocation = parseFloat(document.getElementById('alloc-pocket')?.value) || 0;
+
+      if (!name) {
+        window.Toast.show('Incomplete Profile', 'Please provide your full name.', 'warning');
+        return;
+      }
+
+      // Check validation on subdocuments
+      for (const e of this.tempEmis) {
+        if (!e.title || !e.dueDate || isNaN(e.amount) || e.amount < 0) {
+          window.Toast.show('Invalid EMI', 'Please provide a title, positive amount, and due date for all EMIs.', 'warning');
+          return;
+        }
+      }
+      for (const w of this.tempWishExpenses) {
+        if (!w.title || isNaN(w.estimatedAmount) || w.estimatedAmount < 0) {
+          window.Toast.show('Invalid Wish Item', 'Please provide a title and estimated amount for all wish items.', 'warning');
+          return;
+        }
+      }
+      for (const inv of this.tempInvestments) {
+        if (!inv.title || isNaN(inv.amount) || inv.amount < 0) {
+          window.Toast.show('Invalid Investment', 'Please provide a title and amount for all investments/SIPs.', 'warning');
+          return;
+        }
+      }
+
+      try {
+        window.Toast.show('Saving Plan...', 'Sending updates to MongoDB...', 'info', 2000);
+
+        // 1. Update personal details via PUT /api/auth/profile
+        await window.AuthService.updateProfile({ name, phone });
+
+        // 2. Save financial plan via POST /api/finances
+        await window.FinancialService.saveProfile({
+          monthlyIncome,
+          pocketMoneyAllocation,
+          emis: this.tempEmis,
+          investments: this.tempInvestments,
+          wishExpenses: this.tempWishExpenses
+        });
+
+        window.Toast.show('Plan Synced!', 'Financial plan & personal details successfully saved to cloud MongoDB!', 'success');
+
+        // Update hero labels
+        const avatar = document.getElementById('profile-avatar-badge');
+        if (avatar) avatar.textContent = window.AppUtils.getInitials(name);
+        const dispName = document.getElementById('profile-display-name');
+        if (dispName) dispName.textContent = name;
+      } catch (err) {
+        console.error('Save Plan Error:', err);
+        window.Toast.show('Save Error', err.message || 'Failed to save financial plan to backend server.', 'error');
+      }
+    };
+
+    if (form) {
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        handleSave();
+      };
+    }
+
+    if (btnSaveTop) {
+      btnSaveTop.onclick = (e) => {
+        e.preventDefault();
+        handleSave();
+      };
+    }
+  },
+
+  bindDynamicListeners() {
+    const container = this.getContainer();
+    if (!container) return;
+
+    // Click on empty state card triggers adding first item
+    container.querySelectorAll('.btn-trigger-add-emi').forEach(card => {
+      card.onclick = () => this.addEmiRow();
+    });
+    container.querySelectorAll('.btn-trigger-add-wish').forEach(card => {
+      card.onclick = () => this.addWishRow();
+    });
+    container.querySelectorAll('.btn-trigger-add-inv').forEach(card => {
+      card.onclick = () => this.addInvestmentRow();
+    });
+
+    // Delete EMI
+    container.querySelectorAll('.btn-remove-emi').forEach(btn => {
+      btn.onclick = () => {
+        const index = parseInt(btn.getAttribute('data-index'), 10);
+        this.syncTempArraysFromDom();
+        if (!isNaN(index) && index >= 0 && index < this.tempEmis.length) {
+          this.tempEmis.splice(index, 1);
+          const emiContainer = document.getElementById('emi-rows-container');
+          if (emiContainer) emiContainer.innerHTML = this.renderEmiRows();
+          this.bindDynamicListeners();
+          this.updateLiveSummary();
+        }
+      };
+    });
+
+    // Delete Wish Item
+    container.querySelectorAll('.btn-remove-wish').forEach(btn => {
+      btn.onclick = () => {
+        const index = parseInt(btn.getAttribute('data-index'), 10);
+        this.syncTempArraysFromDom();
+        if (!isNaN(index) && index >= 0 && index < this.tempWishExpenses.length) {
+          this.tempWishExpenses.splice(index, 1);
+          const wishContainer = document.getElementById('wish-rows-container');
+          if (wishContainer) wishContainer.innerHTML = this.renderWishRows();
+          this.bindDynamicListeners();
+          this.updateLiveSummary();
+        }
+      };
+    });
+
+    // Delete Investment Item
+    container.querySelectorAll('.btn-remove-inv').forEach(btn => {
+      btn.onclick = () => {
+        const index = parseInt(btn.getAttribute('data-index'), 10);
+        this.syncTempArraysFromDom();
+        if (!isNaN(index) && index >= 0 && index < this.tempInvestments.length) {
+          this.tempInvestments.splice(index, 1);
+          const invContainer = document.getElementById('inv-rows-container');
+          if (invContainer) invContainer.innerHTML = this.renderInvestmentRows();
+          this.bindDynamicListeners();
+          this.updateLiveSummary();
+        }
+      };
+    });
+
+    // Re-bind change listeners on newly added inputs
+    container.querySelectorAll('.plan-item-row input, .plan-item-row select').forEach(el => {
+      el.oninput = () => this.updateLiveSummary();
+    });
+  }
+};

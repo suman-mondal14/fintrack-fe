@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>FinTrack - Smart Monthly Expense & Budget Tracker</title>
+  <meta name="description" content="Personal financial management and real-time monthly expense tracker with flexible pocket money, bills, and shopping budgets." />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Modular CSS Architecture -->
+  <link rel="stylesheet" href="css/variables.css?v=2.9" />
+  <link rel="stylesheet" href="css/base.css?v=2.9" />
+  <link rel="stylesheet" href="css/layout.css?v=2.9" />
+  <link rel="stylesheet" href="css/components.css?v=2.9" />
+  <link rel="stylesheet" href="css/dashboard.css?v=2.9" />
+  <link rel="stylesheet" href="css/profile.css?v=2.9" />
+  <link rel="stylesheet" href="css/auth.css?v=2.9" />
+</head>
+<body>
+
+  <!-- =====================================================================
+       1. STANDALONE FULL-SCREEN AUTHENTICATION (NO SIDEBAR, NO HEADER)
+       Shown whenever user is NOT authenticated (no token in sessionStorage)
+       ===================================================================== -->
+  <div id="auth-container">
+    <!-- Populated dynamically by js/views/auth.js -->
+  </div>
+
+  <!-- =====================================================================
+       2. MAIN PROTECTED APPLICATION (HEADER + SIDEBAR + DASHBOARD + PROFILE)
+       Shown ONLY when user has a valid JWT token in sessionStorage
+       ===================================================================== -->
+  <div id="app-container" class="hidden">
+    <!-- MOBILE DRAWER BACKDROP -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="app-wrapper">
+      <!-- LEFT SIDEBAR NAVIGATION -->
+      <aside class="app-sidebar" id="app-sidebar">
+        <div class="brand-section">
+          <div class="brand-logo">₹</div>
+          <div class="brand-text">
+            <h1>FinTrack</h1>
+            <span>Expense & Budget Hub</span>
+          </div>
+        </div>
+
+        <nav class="nav-menu">
+          <li class="nav-item active" data-view="dashboard">
+            <button type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+              </svg>
+              Dashboard
+            </button>
+          </li>
+
+          <li class="nav-item" data-view="profile">
+            <button type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              Profile & Financials
+            </button>
+          </li>
+        </nav>
+
+        <!-- User Card in Sidebar -->
+        <div class="sidebar-user" id="sidebar-user-card" title="Click to view/edit profile">
+          <div class="user-avatar-mini" id="mini-user-avatar">--</div>
+          <div class="user-meta-mini">
+            <div class="user-name-mini" id="mini-user-name">Account</div>
+            <div class="user-role-mini">View Profile & Budgets &rarr;</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- MAIN APP WRAPPER -->
+      <main class="app-main">
+        <!-- TOP NAVIGATION BAR -->
+        <header class="top-header">
+          <div class="top-header-left">
+            <div class="header-title-wrap">
+              <h2 id="header-view-title">Dashboard & Spending Pool</h2>
+              <p id="header-view-subtitle">Real-time expense tracking & budget reduction</p>
+            </div>
+          </div>
+
+          <div class="top-header-right">
+            <!-- User Status Pill & Sign Out Button -->
+            <div class="flex items-center gap-2">
+              <!-- <span class="text-secondary font-semibold" id="top-user-name-label" style="font-size: 0.85rem;"></span> -->
+              <button type="button" id="top-logout-btn" class="btn btn-secondary btn-sm" title="Sign out of account">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                  <polyline points="16 17 21 12 16 7"></polyline>
+                  <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+                <span>Logout</span>
+              </button>
+            </div>
+
+            <div class="currency-badge">
+              <span style="color: var(--primary-600); font-weight: 800;">₹</span>
+              <span>INR</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- CONTENT BODY -->
+        <div class="content-body">
+          <!-- VIEW 1: DASHBOARD -->
+          <div id="dashboard-view" class="view-section">
+            <!-- Populated by js/views/dashboard.js -->
+          </div>
+
+          <!-- VIEW 2: PROFILE & FINANCIAL INFORMATION -->
+          <div id="profile-view" class="view-section hidden">
+            <!-- Populated by js/views/profile.js -->
+          </div>
+        </div>
+      </main>
+
+      <!-- MOBILE PHONE BOTTOM NAVIGATION BAR -->
+      <nav class="mobile-bottom-nav" id="mobile-bottom-nav">
+        <button type="button" class="bottom-nav-item active" data-view="dashboard" aria-label="Dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button type="button" class="bottom-nav-item" data-view="profile" aria-label="Profile and Financials">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>Profile</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container"></div>
+
+  <!-- MODULAR JAVASCRIPT ARCHITECTURE -->
+  <script src="js/config.js?v=2.9"></script>
+  <script src="js/storage.js?v=2.9"></script>
+  <script src="js/api.js?v=2.9"></script>
+  <script src="js/services/authService.js?v=2.9"></script>
+  <script src="js/services/financialService.js?v=2.9"></script>
+  <script src="js/services/expenseService.js?v=2.9"></script>
+  <script src="js/services/dashboardService.js?v=2.9"></script>
+  <script src="js/utils.js?v=2.9"></script>
+  <script src="js/state.js?v=2.9"></script>
+  <script src="js/components/toast.js?v=2.9"></script>
+  <script src="js/components/charts.js?v=2.9"></script>
+  <script src="js/views/dashboard.js?v=2.9"></script>
+  <script src="js/views/profile.js?v=2.9"></script>
+  <script src="js/views/auth.js?v=2.9"></script>
+  <script src="js/components/navigation.js?v=2.9"></script>
+  <script src="js/app.js?v=2.9"></script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+/* ==========================================================================
+   Profile & Financial Planning Styles - Integrated with Backend
+   ========================================================================== */
+
+.profile-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Profile Header Hero */
+.profile-hero {
+  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-subtle) 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: 1.75rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.profile-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.profile-avatar-large {
+  width: 68px;
+  height: 68px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--primary-600), var(--emerald-500));
+  color: white;
+  font-size: 1.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-md);
+  flex-shrink: 0;
+}
+
+.profile-hero-meta {
+  min-width: 0;
+}
+
+.profile-hero-meta h2 {
+  font-size: 1.35rem;
+  margin-bottom: 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-hero-meta p {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+/* Dynamic Plan Item Rows (EMIs, Investments, Wish Expenses) */
+.plan-list-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.plan-item-row {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 1.3fr auto;
+  gap: 0.65rem;
+  align-items: center;
+  background-color: var(--bg-surface-subtle);
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-light);
+  animation: fadeIn 0.2s ease-in;
+}
+
+.plan-item-row input,
+.plan-item-row select {
+  min-width: 0;
+  background-color: var(--bg-surface);
+}
+
+.plan-total-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.plan-total-bar.danger {
+  background-color: var(--rose-50);
+  border: 1px dashed rgba(244, 63, 94, 0.4);
+  color: var(--rose-700);
+}
+
+.plan-total-bar.primary {
+  background-color: var(--primary-50);
+  border: 1px dashed rgba(99, 102, 241, 0.4);
+  color: var(--primary-700);
+}
+
+.plan-total-bar.warning {
+  background-color: var(--amber-50);
+  border: 1px dashed rgba(245, 158, 11, 0.4);
+  color: var(--amber-700);
+}
+
+.plan-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.plan-section-header h4 {
+  font-size: 0.95rem;
+  color: var(--text-main);
+}
+
+.plan-section-header p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* Live Financial Health Summary Card on Profile */
+.financial-summary-card {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  border-radius: var(--radius-xl);
+  padding: 1.75rem;
+  box-shadow: var(--shadow-lg);
+  position: sticky;
+  top: 85px;
+}
+
+.summary-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.summary-header h3 {
+  color: #ffffff;
+  font-size: 1.15rem;
+}
+
+.summary-header p {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0;
+  font-size: 0.875rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.summary-row span.label {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.summary-row span.value {
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.summary-row.highlight {
+  background: rgba(255, 255, 255, 0.05);
+  margin: 0.5rem -0.5rem;
+  padding: 0.75rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border-bottom: none;
+}
+
+.summary-row.total-surplus {
+  border-top: 1.5px solid rgba(255, 255, 255, 0.2);
+  margin-top: 0.75rem;
+  padding-top: 1rem;
+  font-size: 1.05rem;
+}
+
+/* Priority styling in wish lists */
+.priority-indicator {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.priority-indicator.High { background-color: var(--rose-500); }
+.priority-indicator.Medium { background-color: var(--amber-500); }
+.priority-indicator.Low { background-color: var(--emerald-500); }
+
+/* Responsive adjustments for phones & tablets */
+@media (max-width: 900px) {
+  .financial-summary-card {
+    position: static;
+    margin-top: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .profile-hero {
+    padding: 1.25rem 1rem;
+    border-radius: var(--radius-lg);
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .profile-hero-left {
+    gap: 0.875rem;
+  }
+
+  .profile-avatar-large {
+    width: 52px;
+    height: 52px;
+    font-size: 1.35rem;
+  }
+
+  .profile-hero-meta h2 {
+    font-size: 1.15rem;
+  }
+
+  .profile-hero-actions {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+
+  .profile-hero-actions button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Responsive Plan Item Rows: Stack on small phones */
+  .plan-item-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title delete"
+      "amount amount"
+      "meta meta";
+    gap: 0.5rem;
+  }
+
+  .plan-item-row .col-title { grid-area: title; }
+  .plan-item-row .col-delete { grid-area: delete; }
+  .plan-item-row .col-amount { grid-area: amount; }
+  .plan-item-row .col-meta { grid-area: meta; }
+}
+
+/* Clean Single Empty State Card for Sections (One Add Button in Header) */
+.empty-plan-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  background-color: var(--bg-surface-subtle);
+  border: 1.5px dashed var(--border-light);
+  border-radius: var(--radius-lg);
+  margin-bottom: 0.875rem;
+  transition: var(--transition-fast);
+  cursor: pointer;
+  user-select: none;
+}
+
+.empty-plan-card:hover {
+  border-color: var(--primary-400);
+  background-color: var(--bg-surface);
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.06);
+}
+
+.empty-plan-card:hover .empty-plan-icon {
+  border-color: var(--primary-300);
+  background-color: var(--primary-50);
+  color: var(--primary-600);
+}
+
+.empty-plan-content {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.empty-plan-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: var(--transition-fast);
+}
+
+.empty-plan-text h5 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 0.15rem;
+}
+
+.empty-plan-text p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+
