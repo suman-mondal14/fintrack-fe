@@ -295,6 +295,12 @@ window.DashboardView = {
     const isFlexibleOver = plannedFlexible > 0 && flexibleSpent > plannedFlexible;
     const flexiblePercent = plannedFlexible > 0 ? Math.min(Math.round((flexibleSpent / plannedFlexible) * 100), 100) : (flexibleSpent > 0 ? 100 : 0);
     const remainingFlexible = Math.round(Math.max(0, plannedFlexible - flexibleSpent) * 100) / 100;
+    const flexibleUnallocatedPercent = Math.max(0, 100 - flexiblePercent);
+
+    // Segment ratios for the multi-segment pool bar (relative to plannedFlexible)
+    const poolPocketSpentPct = plannedFlexible > 0 ? Math.min(Math.round((pocketSpent / plannedFlexible) * 100), 100) : 0;
+    const poolWishSpentPct = plannedFlexible > 0 ? Math.min(Math.round((wishSpent / plannedFlexible) * 100), Math.max(0, 100 - poolPocketSpentPct)) : 0;
+    const poolUnallocatedPct = Math.max(0, 100 - poolPocketSpentPct - poolWishSpentPct);
 
     // Calculate allocation percentage ratios
     const expensePercent = totalIncome > 0 ? Math.min(Math.round((totalExpenses / totalIncome) * 100), 100) : 0;
@@ -610,6 +616,189 @@ window.DashboardView = {
           </div>
         </section>
 
+        <!-- 3B. FLEXIBLE SPENDING & WISH GOALS POOL CARD -->
+        <section class="card flexible-pool-card">
+          <div class="flexible-pool-header">
+            <div class="pool-title-group">
+              <div class="pool-badge-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"></path>
+                  <path d="M4 6v12c0 1.1.9 2 2 2h14v-4"></path>
+                  <circle cx="18" cy="12" r="2"></circle>
+                </svg>
+              </div>
+              <div>
+                <h3 class="card-title font-bold">Flexible Spending & Wish Goals Pool</h3>
+                <p class="card-subtitle">Combined discretionary pool: Pocket Money (${window.AppUtils.formatCurrency(plannedPocket)}) + Wish Goals (${window.AppUtils.formatCurrency(plannedWishes)})</p>
+              </div>
+            </div>
+            <div class="pool-header-badges">
+              <span class="badge ${isFlexibleOver ? 'badge-danger' : 'badge-primary'} font-mono font-bold" style="font-size: 0.85rem; padding: 0.35rem 0.85rem;">
+                Total Pool: ${window.AppUtils.formatCurrency(plannedFlexible)}
+              </span>
+            </div>
+          </div>
+
+          <!-- 3 KPI Metric Tiles -->
+          <div class="pool-kpi-grid">
+            <!-- KPI 1: Total Flexible Budget -->
+            <div class="pool-kpi-tile budget-tile">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Flexible Budget</span>
+                <span class="kpi-tag font-mono">100% Pool</span>
+              </div>
+              <div class="kpi-value font-mono font-bold text-primary">${window.AppUtils.formatCurrency(plannedFlexible)}</div>
+              <div class="kpi-breakdown">
+                <span>Pocket: <strong>${window.AppUtils.formatCurrency(plannedPocket)}</strong></span>
+                <span class="divider">•</span>
+                <span>Wish: <strong>${window.AppUtils.formatCurrency(plannedWishes)}</strong></span>
+              </div>
+            </div>
+
+            <!-- KPI 2: Total Spent -->
+            <div class="pool-kpi-tile spent-tile">
+              <div class="kpi-top">
+                <span class="kpi-label">Combined Spent</span>
+                <span class="kpi-tag font-mono ${isFlexibleOver ? 'text-danger font-bold' : ''}">${flexiblePercent}% spent</span>
+              </div>
+              <div class="kpi-value font-mono font-bold ${isFlexibleOver ? 'text-danger' : 'text-amber'}">${window.AppUtils.formatCurrency(flexibleSpent)}</div>
+              <div class="kpi-breakdown">
+                <span>Pocket: <strong>${window.AppUtils.formatCurrency(pocketSpent)}</strong></span>
+                <span class="divider">•</span>
+                <span>Wish: <strong>${window.AppUtils.formatCurrency(wishSpent)}</strong></span>
+              </div>
+            </div>
+
+            <!-- KPI 3: Total Unallocated / Left -->
+            <div class="pool-kpi-tile remaining-tile">
+              <div class="kpi-top">
+                <span class="kpi-label">Unallocated / Left to Spend</span>
+                <span class="kpi-tag font-mono text-success font-bold">${flexibleUnallocatedPercent}% left</span>
+              </div>
+              <div class="kpi-value font-mono font-bold ${isFlexibleOver ? 'text-danger' : 'text-success'}">
+                ${isFlexibleOver ? `- ${window.AppUtils.formatCurrency(flexibleSpent - plannedFlexible)}` : window.AppUtils.formatCurrency(remainingFlexible)}
+              </div>
+              <div class="kpi-breakdown">
+                <span>Pocket: <strong>${window.AppUtils.formatCurrency(remainingPocket)}</strong></span>
+                <span class="divider">•</span>
+                <span>Wish: <strong>${window.AppUtils.formatCurrency(remainingWish)}</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Segmented Pool Progress Bar -->
+          <div class="pool-bar-container">
+            <div class="pool-bar-header">
+              <span class="pool-bar-title">Pool Distribution: Spent vs Unallocated</span>
+              <span class="pool-bar-status ${isFlexibleOver ? 'text-danger font-bold' : 'text-success'} font-mono">
+                ${isFlexibleOver ? `Deficit Alert: Over by ${window.AppUtils.formatCurrency(flexibleSpent - plannedFlexible)}` : `${window.AppUtils.formatCurrency(remainingFlexible)} Unallocated Balance`}
+              </span>
+            </div>
+            <div class="pool-segmented-bar">
+              <div class="pool-bar-seg seg-pocket-spent" style="width: ${poolPocketSpentPct}%;" title="Pocket Spent: ${window.AppUtils.formatCurrency(pocketSpent)} (${poolPocketSpentPct}%)"></div>
+              <div class="pool-bar-seg seg-wish-spent" style="width: ${poolWishSpentPct}%;" title="Wish Spent: ${window.AppUtils.formatCurrency(wishSpent)} (${poolWishSpentPct}%)"></div>
+              <div class="pool-bar-seg seg-unallocated" style="width: ${poolUnallocatedPct}%;" title="Unallocated: ${window.AppUtils.formatCurrency(remainingFlexible)} (${poolUnallocatedPct}%)"></div>
+            </div>
+            <div class="pool-legend-row">
+              <div class="pool-legend-item">
+                <span class="dot" style="background-color: #10b981;"></span>
+                <span>Pocket Spent: <strong>${window.AppUtils.formatCurrency(pocketSpent)}</strong> <small class="text-muted font-mono">(${poolPocketSpentPct}%)</small></span>
+              </div>
+              <div class="pool-legend-item">
+                <span class="dot" style="background-color: #8b5cf6;"></span>
+                <span>Wish Spent: <strong>${window.AppUtils.formatCurrency(wishSpent)}</strong> <small class="text-muted font-mono">(${poolWishSpentPct}%)</small></span>
+              </div>
+              <div class="pool-legend-item">
+                <span class="dot" style="background-color: #3b82f6;"></span>
+                <span>Unallocated Pool: <strong>${window.AppUtils.formatCurrency(remainingFlexible)}</strong> <small class="text-muted font-mono">(${poolUnallocatedPct}%)</small></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Detailed Sub-Cards (Pocket vs Wish) -->
+          <div class="pool-sub-grid">
+            <!-- Sub-Card 1: Pocket Money Allowance -->
+            <div class="pool-sub-card pocket-card">
+              <div class="sub-card-top">
+                <div class="sub-card-title-wrap">
+                  <span class="sub-dot dot-pocket"></span>
+                  <div>
+                    <h4 class="sub-card-title">Pocket Money Allowance</h4>
+                    <p class="sub-card-subtitle">Daily cash, food, travel & personal essentials</p>
+                  </div>
+                </div>
+                <span class="badge ${isPocketOver ? 'badge-danger' : 'badge-success'} font-mono">${pocketPercent}% used</span>
+              </div>
+
+              <div class="sub-card-stats-grid">
+                <div class="sub-stat-box">
+                  <span class="sub-stat-label">Budget</span>
+                  <span class="sub-stat-val font-mono">${window.AppUtils.formatCurrency(plannedPocket)}</span>
+                </div>
+                <div class="sub-stat-box">
+                  <span class="sub-stat-label">Spent</span>
+                  <span class="sub-stat-val font-mono ${isPocketOver ? 'text-danger font-bold' : ''}">${window.AppUtils.formatCurrency(pocketSpent)}</span>
+                </div>
+                <div class="sub-stat-box highlight">
+                  <span class="sub-stat-label">Unallocated</span>
+                  <span class="sub-stat-val font-mono ${isPocketOver ? 'text-danger font-bold' : 'text-success font-bold'}">${window.AppUtils.formatCurrency(remainingPocket)}</span>
+                </div>
+              </div>
+
+              <div class="sub-progress-bar">
+                <div class="sub-progress-fill" style="width: ${pocketPercent}%; background: ${isPocketOver ? '#f43f5e' : '#10b981'};"></div>
+              </div>
+
+              <div class="sub-card-footer">
+                <span class="text-muted">Status:</span>
+                <span class="${isPocketOver ? 'text-danger font-semibold' : 'text-success font-medium'} font-mono">
+                  ${isPocketOver ? `Over by ${window.AppUtils.formatCurrency(pocketSpent - plannedPocket)}` : `${window.AppUtils.formatCurrency(remainingPocket)} remaining to spend`}
+                </span>
+              </div>
+            </div>
+
+            <!-- Sub-Card 2: Wish & Lifestyle Goals -->
+            <div class="pool-sub-card wish-card">
+              <div class="sub-card-top">
+                <div class="sub-card-title-wrap">
+                  <span class="sub-dot dot-wish"></span>
+                  <div>
+                    <h4 class="sub-card-title">Wish & Lifestyle Goals</h4>
+                    <p class="sub-card-subtitle">${wishCount} goal item${wishCount === 1 ? '' : 's'} (Amazon, Flipkart, gadgets, wishlist)</p>
+                  </div>
+                </div>
+                <span class="badge ${isWishOver ? 'badge-danger' : 'badge-purple'} font-mono">${wishPercent}% used</span>
+              </div>
+
+              <div class="sub-card-stats-grid">
+                <div class="sub-stat-box">
+                  <span class="sub-stat-label">Budget</span>
+                  <span class="sub-stat-val font-mono">${window.AppUtils.formatCurrency(plannedWishes)}</span>
+                </div>
+                <div class="sub-stat-box">
+                  <span class="sub-stat-label">Spent</span>
+                  <span class="sub-stat-val font-mono ${isWishOver ? 'text-danger font-bold' : ''}">${window.AppUtils.formatCurrency(wishSpent)}</span>
+                </div>
+                <div class="sub-stat-box highlight">
+                  <span class="sub-stat-label">Unallocated</span>
+                  <span class="sub-stat-val font-mono ${isWishOver ? 'text-danger font-bold' : 'text-secondary font-bold'}">${window.AppUtils.formatCurrency(remainingWish)}</span>
+                </div>
+              </div>
+
+              <div class="sub-progress-bar">
+                <div class="sub-progress-fill" style="width: ${wishPercent}%; background: ${isWishOver ? '#f43f5e' : '#8b5cf6'};"></div>
+              </div>
+
+              <div class="sub-card-footer">
+                <span class="text-muted">Status:</span>
+                <span class="${isWishOver ? 'text-danger font-semibold' : 'text-secondary font-medium'} font-mono">
+                  ${isWishOver ? `Over by ${window.AppUtils.formatCurrency(wishSpent - plannedWishes)}` : `${window.AppUtils.formatCurrency(remainingWish)} unallocated for goals`}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- 3B. EXPENSE PLAN SPENDING RATIO (POCKET MONEY VS WISH VS EMI) -->
         <section class="card spending-ratio-card">
           <div class="ratio-card-header">
@@ -711,13 +900,6 @@ window.DashboardView = {
               </div>
               <div class="col-tags">
                 <span>Auto-Mandates</span><span>Home/Personal Loan</span><span>Scheduled</span>
-              </div>
-            </div>
-          </div>
-        </section>
-              <div class="ratio-legend-item">
-                <span class="dot" style="background-color: #10b981;"></span>
-                <span>Net Savings: <strong>${window.AppUtils.formatCurrency(totalSavings)}</strong></span>
               </div>
             </div>
           </div>
