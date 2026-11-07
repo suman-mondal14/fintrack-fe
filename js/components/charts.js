@@ -392,5 +392,127 @@ window.AppCharts = {
       });
       item.addEventListener('mouseleave', reset);
     });
+  },
+
+  /**
+   * Render Multi-Year Expense Bar Chart
+   * @param {HTMLElement} container
+   * @param {Array} yearlyData [{ year, totalAmount, count }]
+   * @param {number} selectedYear
+   */
+  renderYearlyBarChart(container, yearlyData = [], selectedYear = new Date().getFullYear()) {
+    if (!container) return;
+
+    if (!Array.isArray(yearlyData) || yearlyData.length === 0) {
+      container.innerHTML = `
+        <div class="chart-empty-state" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 190px; color: var(--text-muted); text-align: center;">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="margin-bottom: 0.5rem; opacity: 0.6;">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <p style="font-size: 0.9rem; font-weight: 500;">No multi-year expense records found</p>
+          <small style="font-size: 0.8rem; opacity: 0.8;">Add expenses across different years to see multi-year comparisons</small>
+        </div>
+      `;
+      return;
+    }
+
+    // Sort by year ascending
+    const sorted = [...yearlyData].sort((a, b) => a.year - b.year);
+    const maxAmount = Math.max(...sorted.map(y => Number(y.totalAmount) || 0), 10000);
+
+    const width = 640;
+    const height = 240;
+    const paddingLeft = 55;
+    const paddingRight = 20;
+    const paddingTop = 25;
+    const paddingBottom = 40;
+
+    const plotWidth = width - paddingLeft - paddingRight;
+    const plotHeight = height - paddingTop - paddingBottom;
+    const barWidth = Math.min(plotWidth / sorted.length - 24, 60);
+
+    // Grid lines (4 intervals)
+    const gridLines = [0, 0.25, 0.5, 0.75, 1];
+    const gridSvg = gridLines.map(ratio => {
+      const y = paddingTop + plotHeight * (1 - ratio);
+      const val = Math.round(maxAmount * ratio);
+      const label = val >= 1000 ? `₹${(val / 1000).toFixed(0)}k` : `₹${val}`;
+      return `
+        <line x1="${paddingLeft}" y1="${y}" x2="${width - paddingRight}" y2="${y}" stroke="rgba(226, 232, 240, 0.7)" stroke-dasharray="${ratio === 0 ? 'none' : '3,3'}" stroke-width="1"/>
+        <text x="${paddingLeft - 8}" y="${y + 4}" fill="#94a3b8" font-size="10" font-family="var(--font-mono)" text-anchor="end">${label}</text>
+      `;
+    }).join('');
+
+    // Bars
+    const barsSvg = sorted.map((item, index) => {
+      const amount = Number(item.totalAmount) || 0;
+      const barHeight = maxAmount > 0 ? (amount / maxAmount) * plotHeight : 0;
+      const x = paddingLeft + (index * (plotWidth / sorted.length)) + ((plotWidth / sorted.length - barWidth) / 2);
+      const y = paddingTop + (plotHeight - barHeight);
+      const isSelected = item.year === selectedYear;
+
+      const fill = isSelected
+        ? 'url(#primaryYearGradient)'
+        : (amount > 0 ? 'url(#cyanYearGradient)' : '#e2e8f0');
+
+      return `
+        <g class="chart-bar-group" data-month="Year ${item.year}" data-amount="${amount}" data-count="${item.count || 0}">
+          <rect x="${x - 10}" y="${paddingTop}" width="${barWidth + 20}" height="${plotHeight}" fill="transparent" style="cursor: pointer;"/>
+          
+          <rect
+            class="chart-bar-rect ${isSelected ? 'current-month-bar' : ''}"
+            x="${x}"
+            y="${amount > 0 ? y : paddingTop + plotHeight - 3}"
+            width="${barWidth}"
+            height="${amount > 0 ? Math.max(barHeight, 4) : 3}"
+            rx="6"
+            ry="6"
+            fill="${fill}"
+          />
+
+          <text
+            x="${x + barWidth / 2}"
+            y="${height - 14}"
+            fill="${isSelected ? 'var(--primary-600)' : '#64748b'}"
+            font-size="12"
+            font-weight="${isSelected ? '700' : '600'}"
+            font-family="var(--font-mono)"
+            text-anchor="middle"
+          >
+            ${item.year}
+          </text>
+
+          ${isSelected ? `
+            <circle cx="${x + barWidth / 2}" cy="${height - 5}" r="2.5" fill="var(--primary-600)"/>
+          ` : ''}
+        </g>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="chart-wrapper">
+        <svg viewBox="0 0 ${width} ${height}" class="interactive-chart-svg" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="primaryYearGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6366f1"/>
+              <stop offset="100%" stop-color="#4338ca"/>
+            </linearGradient>
+            <linearGradient id="cyanYearGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#06b6d4"/>
+              <stop offset="100%" stop-color="#0284c7"/>
+            </linearGradient>
+          </defs>
+
+          ${gridSvg}
+          ${barsSvg}
+        </svg>
+
+        <div class="chart-tooltip" id="bar-chart-tooltip" style="opacity: 0; pointer-events: none;"></div>
+      </div>
+    `;
+
+    this.bindBarTooltips(container);
   }
 };

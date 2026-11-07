@@ -1,15 +1,25 @@
 /**
  * Profile & Financial Planning View Controller
  * Fully integrated with expense-tracker-be (/api/auth/profile & /api/finances)
- * Clean empty state cards with Add buttons when collections have no data (no dummy/mock data)
+ * Supports Month-wise Financial Planning, Month Navigator, and Cloud Sync
  */
 
 window.ProfileView = {
   container: null,
+  selectedYear: new Date().getFullYear(),
+  selectedMonth: new Date().getMonth() + 1, // 1-12
+  hasPlanForSelectedMonth: false,
+  currentMonthIncome: 0,
+  currentMonthPocketMoney: 0,
   tempEmis: [],
   tempInvestments: [],
   tempWishExpenses: [],
   isLoading: false,
+
+  monthNames: [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ],
 
   getContainer() {
     if (!this.container) {
@@ -18,15 +28,32 @@ window.ProfileView = {
     return this.container;
   },
 
+  getSelectedMonthString() {
+    return `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
+  },
+
+  getSelectedMonthLabel() {
+    return `${this.monthNames[this.selectedMonth - 1]} ${this.selectedYear}`;
+  },
+
+  isCurrentMonth() {
+    const now = new Date();
+    return this.selectedYear === now.getFullYear() && this.selectedMonth === (now.getMonth() + 1);
+  },
+
   async init() {
     this.getContainer();
+    // Default to current year & month on initial open
+    const now = new Date();
+    this.selectedYear = now.getFullYear();
+    this.selectedMonth = now.getMonth() + 1;
+
     await this.loadAllBackendData();
     this.render();
   },
 
   /**
-   * Load personal details and financial profile from backend APIs
-   * If there is no data in the database collection, arrays remain empty []
+   * Load personal details and financial profile for selected month from backend APIs
    */
   async loadAllBackendData() {
     if (!window.AuthService || !window.AuthService.isAuthenticated()) {
@@ -39,25 +66,132 @@ window.ProfileView = {
       // 1. Fetch Personal Details (GET /api/auth/profile)
       await window.AuthService.fetchProfile().catch(e => console.warn('Auth profile fetch:', e.message));
 
-      // 2. Fetch Financial Plan (GET /api/finances)
-      const finProfile = await window.FinancialService.getProfile().catch(e => console.warn('Fin profile fetch:', e.message));
-
-      if (finProfile) {
-        // Initialize working arrays strictly from backend document
-        this.tempEmis = Array.isArray(finProfile.emis) ? JSON.parse(JSON.stringify(finProfile.emis)) : [];
-        const rawInvs = Array.isArray(finProfile.investments) ? finProfile.investments : [];
-        this.tempInvestments = JSON.parse(JSON.stringify(rawInvs));
-        this.tempWishExpenses = Array.isArray(finProfile.wishExpenses) ? JSON.parse(JSON.stringify(finProfile.wishExpenses)) : [];
-      } else {
-        // No dummy data! Initialize strictly with empty arrays or existing local state
-        const stateProfile = window.AppState.profile || {};
-        this.tempEmis = Array.isArray(stateProfile.emis) ? JSON.parse(JSON.stringify(stateProfile.emis)) : [];
-        const rawInvs = Array.isArray(stateProfile.investments) ? stateProfile.investments : [];
-        this.tempInvestments = JSON.parse(JSON.stringify(rawInvs));
-        this.tempWishExpenses = Array.isArray(stateProfile.wishExpenses) ? JSON.parse(JSON.stringify(stateProfile.wishExpenses)) : [];
-      }
+      // 2. Fetch Financial Plan for selected month (GET /api/finances?month=YYYY-MM)
+      await this.loadMonthPlan(this.getSelectedMonthString());
     } finally {
       this.isLoading = false;
+    }
+  },
+
+  /**
+   * Fetch plan specifically for a given YYYY-MM
+   * @param {string} monthStr
+   */
+  async loadMonthPlan(monthStr) {
+    try {
+      const planRes = await window.FinancialService.getMonthPlan(monthStr);
+
+      if (planRes && planRes.hasProfile && planRes.profile) {
+        const p = planRes.profile;
+        this.hasPlanForSelectedMonth = true;
+        this.currentMonthIncome = Number(p.monthlyIncome) || 0;
+        this.currentMonthPocketMoney = Number(p.pocketMoneyAllocation) || 0;
+        this.tempEmis = Array.isArray(p.emis) ? JSON.parse(JSON.stringify(p.emis)) : [];
+        this.tempInvestments = Array.isArray(p.investments) ? JSON.parse(JSON.stringify(p.investments)) : [];
+        this.tempWishExpenses = Array.isArray(p.wishExpenses) ? JSON.parse(JSON.stringify(p.wishExpenses)) : [];
+      } else {
+        // No plan yet configured for this specific month
+        this.hasPlanForSelectedMonth = false;
+        this.currentMonthIncome = 0;
+        this.currentMonthPocketMoney = 0;
+        this.tempEmis = [];
+        this.tempInvestments = [];
+        this.tempWishExpenses = [];
+      }
+    } catch (err) {
+      console.warn('Error loading month plan:', err.message);
+      this.hasPlanForSelectedMonth = false;
+    }
+  },
+
+  /**
+   * Change selected month and refresh profile data
+   * @param {number} delta - (-1 for previous month, +1 for next month)
+   */
+  async changeMonth(delta) {
+    if (delta === -1) {
+      if (this.selectedMonth === 1) {
+        this.selectedMonth = 12;
+        this.selectedYear -= 1;
+      } else {
+        this.selectedMonth -= 1;
+      }
+    } else if (delta === 1) {
+      if (this.selectedMonth === 12) {
+        this.selectedMonth = 1;
+        this.selectedYear += 1;
+      } else {
+        this.selectedMonth += 1;
+      }
+    }
+
+    const monthStr = this.getSelectedMonthString();
+    window.Toast.show('Loading Plan...', `Fetching details for ${this.getSelectedMonthLabel()}`, 'info', 1000);
+    await this.loadMonthPlan(monthStr);
+    this.render();
+  },
+
+  /**
+   * Reset to current calendar month
+   */
+  async jumpToCurrentMonth() {
+    const now = new Date();
+    this.selectedYear = now.getFullYear();
+    this.selectedMonth = now.getMonth() + 1;
+    await this.loadMonthPlan(this.getSelectedMonthString());
+    this.render();
+  },
+
+  /**
+   * Copy financial structure from previous month or latest configured plan
+   */
+  async copyFromPreviousMonth() {
+    try {
+      window.Toast.show('Searching Prior Plans...', 'Looking up your recent financial plan...', 'info', 1500);
+
+      // 1. Try immediate preceding month
+      let prevM = this.selectedMonth - 1;
+      let prevY = this.selectedYear;
+      if (prevM === 0) {
+        prevM = 12;
+        prevY -= 1;
+      }
+      const prevMonthStr = `${prevY}-${String(prevM).padStart(2, '0')}`;
+
+      let sourceProfile = null;
+      let sourceLabel = '';
+
+      const prevPlanRes = await window.FinancialService.getMonthPlan(prevMonthStr);
+      if (prevPlanRes && prevPlanRes.hasProfile && prevPlanRes.profile) {
+        sourceProfile = prevPlanRes.profile;
+        sourceLabel = `${this.monthNames[prevM - 1]} ${prevY}`;
+      } else {
+        // 2. Fall back to the most recent plan from history
+        const historyRes = await window.FinancialService.getProfileHistory(1, 10);
+        if (historyRes && historyRes.plans && historyRes.plans.length > 0) {
+          // Pick the newest plan available
+          sourceProfile = historyRes.plans[0];
+          sourceLabel = sourceProfile.month || 'Recent Plan';
+        }
+      }
+
+      if (!sourceProfile) {
+        window.Toast.show('No Prior Plan Found', 'No earlier financial plan exists in your account to copy from. Please configure this month below.', 'warning');
+        return;
+      }
+
+      // Copy values into current working state
+      this.currentMonthIncome = Number(sourceProfile.monthlyIncome) || 0;
+      this.currentMonthPocketMoney = Number(sourceProfile.pocketMoneyAllocation) || 0;
+      this.tempEmis = Array.isArray(sourceProfile.emis) ? JSON.parse(JSON.stringify(sourceProfile.emis)) : [];
+      this.tempInvestments = Array.isArray(sourceProfile.investments) ? JSON.parse(JSON.stringify(sourceProfile.investments)) : [];
+      this.tempWishExpenses = Array.isArray(sourceProfile.wishExpenses) ? JSON.parse(JSON.stringify(sourceProfile.wishExpenses)) : [];
+
+      this.render();
+      window.Toast.show('Plan Copied!', `Filled structure from ${sourceLabel}. Adjust amounts as needed and tap "Save" to finalize for ${this.getSelectedMonthLabel()}.`, 'success', 4000);
+    } catch (err) {
+      console.error('Copy plan error:', err);
+      window.Toast.show('Copy Error', 'Failed to copy plan from prior month.', 'error');
     }
   },
 
@@ -67,14 +201,17 @@ window.ProfileView = {
 
     const profile = window.AppState.profile || {};
     const personal = profile.personal || {};
-    const income = Number(profile.income) || 0;
-    const pocketMoney = Number(profile.allocations?.pocketMoney) || 0;
+    const income = this.currentMonthIncome;
+    const pocketMoney = this.currentMonthPocketMoney;
 
     const totalEmis = this.calculateEmiTotal();
     const totalInvestments = this.calculateInvestmentTotal();
     const totalWish = this.calculateWishTotal();
     const totalCommitted = totalEmis + totalInvestments + pocketMoney + totalWish;
     const unallocated = income - totalCommitted;
+
+    const isCurrent = this.isCurrentMonth();
+    const monthLabel = this.getSelectedMonthLabel();
 
     container.innerHTML = `
       <div class="profile-container">
@@ -104,8 +241,59 @@ window.ProfileView = {
                 <polyline points="17 21 17 13 7 13 7 21"></polyline>
                 <polyline points="7 3 7 8 15 8"></polyline>
               </svg>
-              Save All Changes
+              Save Plan
             </button>
+          </div>
+        </div>
+
+        <!-- MONTH NAVIGATOR BAR (SHOW CURRENT MONTH & NAVIGATE MONTHS) -->
+        <div class="profile-month-bar">
+          <div class="profile-month-nav">
+            <button type="button" class="btn-icon month-nav-btn" id="btn-profile-prev-month" title="Previous Month">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+
+            <div class="profile-month-display">
+              <div class="profile-month-title">
+                <span class="month-name font-semibold">${monthLabel}</span>
+                ${isCurrent ? '<span class="badge badge-primary current-tag">Current Month</span>' : ''}
+              </div>
+              <span class="month-subtitle text-secondary">
+                ${this.hasPlanForSelectedMonth
+                  ? `Active financial plan for ${this.getSelectedMonthString()}`
+                  : `No plan configured yet for ${monthLabel}`}
+              </span>
+            </div>
+
+            <button type="button" class="btn-icon month-nav-btn" id="btn-profile-next-month" title="Next Month">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+
+          <div class="profile-month-actions">
+            ${!isCurrent ? `
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-jump-current-month" title="Jump to Current Month">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                Current Month
+              </button>
+            ` : ''}
+
+            ${!this.hasPlanForSelectedMonth ? `
+              <button type="button" class="btn btn-secondary btn-sm btn-copy-plan" id="btn-copy-prev-plan" title="Copy income, EMIs & investments from earlier month">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                Copy from Prior Month
+              </button>
+            ` : ''}
           </div>
         </div>
 
@@ -192,7 +380,7 @@ window.ProfileView = {
                       </svg>
                       Monthly Income & Fixed EMI(s)
                     </h3>
-                    <p class="card-subtitle">Monthly salary & mandatory fixed loan commitments</p>
+                    <p class="card-subtitle">Monthly salary & mandatory fixed loan commitments for ${monthLabel}</p>
                   </div>
                   <span class="badge badge-primary">Section B</span>
                 </div>
@@ -200,7 +388,7 @@ window.ProfileView = {
                 <div class="form-group">
                   <label class="form-label" for="profile-income">
                     Monthly Salary / Inflow (₹) *
-                    <span class="label-hint">Field: monthlyIncome</span>
+                    <span class="label-hint">For ${monthLabel}</span>
                   </label>
                   <div class="input-affix-wrapper">
                     <span class="affix-prefix">₹</span>
@@ -265,7 +453,7 @@ window.ProfileView = {
                 <div class="form-group">
                   <label class="form-label" for="alloc-pocket">
                     Pocket Money Allowance (₹) *
-                    <span class="label-hint">Field: pocketMoneyAllocation</span>
+                    <span class="label-hint">For ${monthLabel}</span>
                   </label>
                   <div class="input-affix-wrapper">
                     <span class="affix-prefix">₹</span>
@@ -355,7 +543,7 @@ window.ProfileView = {
             <div class="financial-summary-card">
               <div class="summary-header">
                 <h3>Monthly Budget Balance</h3>
-                <p>Calculated live from MongoDB financial plan</p>
+                <p>Calculated live for ${monthLabel}</p>
               </div>
 
               <div class="summary-row">
@@ -402,7 +590,7 @@ window.ProfileView = {
                   <polyline points="17 21 17 13 7 13 7 21"></polyline>
                   <polyline points="7 3 7 8 15 8"></polyline>
                 </svg>
-                Save All Financial Details
+                Save Plan for ${monthLabel}
               </button>
             </div>
           </div>
@@ -437,7 +625,6 @@ window.ProfileView = {
     this.bindDynamicListeners();
     this.updateLiveSummary();
 
-    // Auto focus newly added title input
     const inputs = emiContainer?.querySelectorAll('.emi-title-input');
     if (inputs && inputs.length > 0) {
       inputs[inputs.length - 1].focus();
@@ -452,7 +639,6 @@ window.ProfileView = {
     this.bindDynamicListeners();
     this.updateLiveSummary();
 
-    // Auto focus newly added title input
     const inputs = wishContainer?.querySelectorAll('.wish-title-input');
     if (inputs && inputs.length > 0) {
       inputs[inputs.length - 1].focus();
@@ -467,7 +653,6 @@ window.ProfileView = {
     this.bindDynamicListeners();
     this.updateLiveSummary();
 
-    // Auto focus newly added title input
     const inputs = invContainer?.querySelectorAll('.inv-title-input');
     if (inputs && inputs.length > 0) {
       inputs[inputs.length - 1].focus();
@@ -489,7 +674,7 @@ window.ProfileView = {
             </div>
             <div class="empty-plan-text">
               <h5>No Fixed EMIs Added</h5>
-              <p>No loans or fixed monthly commitments saved in this collection. Click "+ Add EMI" above to add one.</p>
+              <p>No loans or fixed monthly commitments saved for this month. Click "+ Add EMI" above to add one.</p>
             </div>
           </div>
         </div>
@@ -658,6 +843,9 @@ window.ProfileView = {
 
     const income = parseFloat(incomeInput?.value) || 0;
     const pocket = parseFloat(pocketInput?.value) || 0;
+    this.currentMonthIncome = income;
+    this.currentMonthPocketMoney = pocket;
+
     const emisTotal = this.calculateEmiTotal();
     const invTotal = this.calculateInvestmentTotal();
     const wishTotal = this.calculateWishTotal();
@@ -752,24 +940,33 @@ window.ProfileView = {
     const btnSaveTop = document.getElementById('btn-save-profile-top');
     const btnProfileLogout = document.getElementById('btn-profile-logout');
 
+    // Month Navigation buttons
+    const btnPrevMonth = document.getElementById('btn-profile-prev-month');
+    const btnNextMonth = document.getElementById('btn-profile-next-month');
+    const btnJumpCurrent = document.getElementById('btn-jump-current-month');
+    const btnCopyPrev = document.getElementById('btn-copy-prev-plan');
+
+    if (btnPrevMonth) {
+      btnPrevMonth.onclick = () => this.changeMonth(-1);
+    }
+    if (btnNextMonth) {
+      btnNextMonth.onclick = () => this.changeMonth(1);
+    }
+    if (btnJumpCurrent) {
+      btnJumpCurrent.onclick = () => this.jumpToCurrentMonth();
+    }
+    if (btnCopyPrev) {
+      btnCopyPrev.onclick = () => this.copyFromPreviousMonth();
+    }
+
     if (btnProfileLogout) {
       btnProfileLogout.onclick = () => window.AppNavigation.handleLogout();
     }
 
-    // Add EMI item from header button
-    if (btnAddEmi) {
-      btnAddEmi.onclick = () => this.addEmiRow();
-    }
-
-    // Add Wish item from header button
-    if (btnAddWish) {
-      btnAddWish.onclick = () => this.addWishRow();
-    }
-
-    // Add Investment item from header button
-    if (btnAddInv) {
-      btnAddInv.onclick = () => this.addInvestmentRow();
-    }
+    // Add row buttons
+    if (btnAddEmi) btnAddEmi.onclick = () => this.addEmiRow();
+    if (btnAddWish) btnAddWish.onclick = () => this.addWishRow();
+    if (btnAddInv) btnAddInv.onclick = () => this.addInvestmentRow();
 
     // Live inputs calculation
     const liveInputs = container.querySelectorAll('input, select');
@@ -779,7 +976,7 @@ window.ProfileView = {
 
     this.bindDynamicListeners();
 
-    // Save All Profile & Financial Data
+    // Save All Profile & Financial Data according to selected month
     const handleSave = async () => {
       this.syncTempArraysFromDom();
 
@@ -787,6 +984,8 @@ window.ProfileView = {
       const phone = document.getElementById('profile-phone')?.value.trim();
       const monthlyIncome = parseFloat(document.getElementById('profile-income')?.value) || 0;
       const pocketMoneyAllocation = parseFloat(document.getElementById('alloc-pocket')?.value) || 0;
+      const targetMonth = this.getSelectedMonthString();
+      const monthLabel = this.getSelectedMonthLabel();
 
       if (!name) {
         window.Toast.show('Incomplete Profile', 'Please provide your full name.', 'warning');
@@ -814,13 +1013,14 @@ window.ProfileView = {
       }
 
       try {
-        window.Toast.show('Saving Plan...', 'Sending updates to MongoDB...', 'info', 2000);
+        window.Toast.show('Saving Plan...', `Saving plan for ${monthLabel} to MongoDB...`, 'info', 2000);
 
         // 1. Update personal details via PUT /api/auth/profile
         await window.AuthService.updateProfile({ name, phone });
 
-        // 2. Save financial plan via POST /api/finances
+        // 2. Save financial plan for target month via POST /api/finances
         await window.FinancialService.saveProfile({
+          month: targetMonth,
           monthlyIncome,
           pocketMoneyAllocation,
           emis: this.tempEmis,
@@ -828,13 +1028,20 @@ window.ProfileView = {
           wishExpenses: this.tempWishExpenses
         });
 
-        window.Toast.show('Plan Synced!', 'Financial plan & personal details successfully saved to cloud MongoDB!', 'success');
+        this.hasPlanForSelectedMonth = true;
+        this.currentMonthIncome = monthlyIncome;
+        this.currentMonthPocketMoney = pocketMoneyAllocation;
+
+        window.Toast.show('Plan Synced!', `Financial plan for ${monthLabel} successfully saved to cloud MongoDB!`, 'success');
 
         // Update hero labels
         const avatar = document.getElementById('profile-avatar-badge');
         if (avatar) avatar.textContent = window.AppUtils.getInitials(name);
         const dispName = document.getElementById('profile-display-name');
         if (dispName) dispName.textContent = name;
+
+        // Re-render to refresh status pills and month bar state
+        this.render();
       } catch (err) {
         console.error('Save Plan Error:', err);
         window.Toast.show('Save Error', err.message || 'Failed to save financial plan to backend server.', 'error');

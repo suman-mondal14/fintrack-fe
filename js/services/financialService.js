@@ -4,29 +4,65 @@
 
 window.FinancialService = {
   /**
-   * Fetch logged-in user's financial profile from GET /api/finances
-   * @returns {Promise<Object|null>}
+   * Fetch detailed monthly plan response including hasProfile flag
+   * @param {string} [month] - Optional YYYY-MM string (e.g. "2026-11")
+   * @returns {Promise<Object>} { success, hasProfile, month, profile, message }
    */
-  async getProfile() {
+  async getMonthPlan(month) {
     if (!window.AuthService || !window.AuthService.isAuthenticated()) {
-      return null;
+      return { success: false, hasProfile: false, profile: null };
     }
 
     try {
-      const response = await window.ApiClient.get('/finances');
-      if (response && response.success && response.profile) {
-        this.syncToAppState(response.profile);
-        return response.profile;
+      const url = month ? `/finances?month=${encodeURIComponent(month)}` : '/finances';
+      const response = await window.ApiClient.get(url);
+      if (response && response.success) {
+        if (response.profile) {
+          this.syncToAppState(response.profile);
+        }
+        return {
+          success: true,
+          hasProfile: response.hasProfile ?? !!response.profile,
+          month: response.month || month,
+          profile: response.profile || null,
+          message: response.message || ''
+        };
       }
     } catch (err) {
-      // 404 means the user has not created a financial plan yet in MongoDB
       if (err.status === 404) {
-        console.log('No financial profile found on server yet. Ready to create one.');
-        return null;
+        return { success: true, hasProfile: false, profile: null, message: 'No financial plan found' };
       }
-      throw err;
+      console.warn('getMonthPlan error:', err.message);
     }
-    return null;
+    return { success: false, hasProfile: false, profile: null };
+  },
+
+  /**
+   * Fetch logged-in user's financial profile from GET /api/finances
+   * @param {string} [month] - Optional YYYY-MM string (e.g. "2026-11"). Defaults to current month on backend.
+   * @returns {Promise<Object|null>}
+   */
+  async getProfile(month) {
+    const res = await this.getMonthPlan(month);
+    return res?.profile || null;
+  },
+
+  /**
+   * Fetch all monthly plans with pagination
+   * @param {number} [page=1]
+   * @param {number} [limit=12]
+   * @param {string|number} [year]
+   * @returns {Promise<Object>}
+   */
+  async getProfileHistory(page = 1, limit = 12, year) {
+    if (!window.AuthService || !window.AuthService.isAuthenticated()) {
+      return { success: false, plans: [], total: 0 };
+    }
+
+    const query = new URLSearchParams({ page, limit });
+    if (year) query.append('year', year);
+
+    return await window.ApiClient.get(`/finances/history?${query.toString()}`);
   },
 
   /**
@@ -40,6 +76,9 @@ window.FinancialService = {
       throw new Error('You must be signed in to save your financial plan to the cloud.');
     }
 
+    const currentMonthDefault = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const targetMonth = (data.month || currentMonthDefault).trim();
+
     const rawInvestments = Array.isArray(data.investments) ? data.investments : [];
 
     const mappedInvestments = rawInvestments.map(inv => ({
@@ -49,6 +88,7 @@ window.FinancialService = {
     }));
 
     const payload = {
+      month: targetMonth,
       monthlyIncome: Number(data.monthlyIncome) || 0,
       pocketMoneyAllocation: Number(data.pocketMoneyAllocation) || 0,
       emis: Array.isArray(data.emis) ? data.emis.map(e => ({
@@ -89,6 +129,7 @@ window.FinancialService = {
 
     window.AppState.profile = {
       ...window.AppState.profile,
+      month: profile.month || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
       income: Number(profile.monthlyIncome) || 0,
       emis: profile.emis || [],
       investments: investmentsList,

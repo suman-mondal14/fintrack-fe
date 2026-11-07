@@ -9,6 +9,10 @@ window.DashboardView = {
   selectedYear: new Date().getFullYear(),
   selectedMonth: new Date().getMonth() + 1, // 1-12
   categoryPeriod: 'month', // 'month' | 'year'
+  trendsViewMode: 'monthly', // 'monthly' | 'yearly'
+  yearlyTrendsData: null,
+  currentMonthPlan: null,
+  hasMonthPlan: false,
   summaryData: null,
   monthlyTrendsData: null,
   categoryData: null,
@@ -55,7 +59,8 @@ window.DashboardView = {
         `;
       }
 
-      const [summaryRes, trendsRes, categoryRes, expensesRes] = await Promise.allSettled([
+      const targetMonthStr = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
+      const [summaryRes, trendsRes, categoryRes, expensesRes, planRes] = await Promise.allSettled([
         window.DashboardService.getSummary(this.selectedYear, this.selectedMonth),
         window.DashboardService.getExpensesByMonth(this.selectedYear),
         window.DashboardService.getCategoryBreakdown(this.categoryPeriod, this.selectedYear, this.selectedMonth),
@@ -64,7 +69,8 @@ window.DashboardView = {
           category: this.filterCategory,
           paymentMethod: this.filterPaymentMethod,
           search: this.searchQuery
-        })
+        }),
+        window.FinancialService.getMonthPlan(targetMonthStr)
       ]);
 
       if (summaryRes.status === 'fulfilled' && summaryRes.value?.success) {
@@ -89,6 +95,20 @@ window.DashboardView = {
         this.expensesList = expensesRes.value.expenses || [];
       } else {
         this.expensesList = [];
+      }
+
+      if (planRes.status === 'fulfilled' && planRes.value?.success) {
+        this.hasMonthPlan = planRes.value.hasProfile;
+        this.currentMonthPlan = planRes.value.profile;
+      } else {
+        this.hasMonthPlan = false;
+        this.currentMonthPlan = null;
+      }
+
+      // If multi-year mode is selected, load yearly aggregate
+      if (this.trendsViewMode === 'yearly' && !this.yearlyTrendsData) {
+        const yRes = await window.DashboardService.getExpensesByYear().catch(() => null);
+        if (yRes?.success) this.yearlyTrendsData = yRes.data || [];
       }
     } catch (err) {
       console.warn('Dashboard data fetch note:', err.message);
@@ -123,6 +143,37 @@ window.DashboardView = {
     const savingsColor = isSurplus ? '#10b981' : '#f43f5e';
     const savingsBadgeClass = isSurplus ? 'badge-success' : 'badge-danger';
     const savingsBadgeText = isSurplus ? `+ ₹${Math.abs(totalSavings).toLocaleString('en-IN')} Saved` : `- Over by ₹${Math.abs(totalSavings).toLocaleString('en-IN')}`;
+
+    // Detailed allocations from current month's financial plan
+    const plan = this.currentMonthPlan;
+    const plannedIncome = Number(plan?.monthlyIncome) || totalIncome;
+    const plannedPocket = Number(plan?.pocketMoneyAllocation) || 0;
+    const plannedEmis = (plan?.emis || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const plannedInvestments = (plan?.investments || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+    const plannedWishes = (plan?.wishExpenses || []).reduce((s, w) => s + (Number(w.estimatedAmount) || 0), 0);
+
+    // Real-time spent breakdown from expenses collection
+    const pocketSpent = (this.expensesList || []).reduce((sum, exp) => {
+      const cat = (exp.category || '').toLowerCase();
+      if (cat.includes('pocket') || cat.includes('dining') || cat.includes('food') || cat.includes('personal') || cat.includes('entertainment')) {
+        return sum + (Number(exp.amount) || 0);
+      }
+      return sum;
+    }, 0);
+
+    const emiSpent = (this.expensesList || []).reduce((sum, exp) => {
+      const cat = (exp.category || '').toLowerCase();
+      const notes = (exp.notes || '').toLowerCase();
+      if (exp.isAutoDebit || cat.includes('emi') || cat.includes('loan') || notes.includes('auto-debit') || notes.includes('mandate')) {
+        return sum + (Number(exp.amount) || 0);
+      }
+      return sum;
+    }, 0);
+
+    const isPocketOver = plannedPocket > 0 && pocketSpent > plannedPocket;
+    const pocketPercent = plannedPocket > 0 ? Math.min(Math.round((pocketSpent / plannedPocket) * 100), 100) : 0;
+    const remainingPocket = Math.max(0, plannedPocket - pocketSpent);
+    const emiPercent = plannedEmis > 0 ? Math.min(Math.round((emiSpent / plannedEmis) * 100), 100) : (plannedEmis > 0 ? 0 : 100);
 
     // Calculate allocation percentage ratios
     const expensePercent = totalIncome > 0 ? Math.min(Math.round((totalExpenses / totalIncome) * 100), 100) : 0;
@@ -274,63 +325,172 @@ window.DashboardView = {
           </div>
         </section>
 
-        <!-- 3. INCOME RATIO BREAKDOWN BAR -->
-        <section class="card ratio-bar-card">
-          <div class="ratio-bar-header">
-            <div>
-              <h4 class="card-title" style="font-size: 0.95rem;">Monthly Income Allocation Formula</h4>
-              <p class="card-subtitle">Take-Home Pay = Expenses (${expensePercent}%) + Wealth Investments (${investmentPercent}%) + Liquid Savings (${savingsPercent}%)</p>
+        <!-- 3. MONTH-WISE FINANCIAL PLAN & BUDGET ALLOCATION VISUALIZATION -->
+        <section class="card budget-allocation-card">
+          <div class="allocation-card-header">
+            <div class="allocation-card-title-group">
+              <div class="allocation-badge-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 class="card-title font-bold">Monthly Financial Plan & Budget Allocation</h3>
+                <p class="card-subtitle">Live plan vs real-time spending for ${currentMonthName} ${this.selectedYear}</p>
+              </div>
             </div>
-            <span class="badge ${isSurplus ? 'badge-success' : 'badge-danger'}">
-              ${isSurplus ? '● Budget Balanced' : '● Deficit Alert'}
-            </span>
+            <div class="allocation-card-actions">
+              ${this.hasMonthPlan
+                ? `<span class="badge badge-success font-medium">● Plan Configured (${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')})</span>`
+                : `<button type="button" class="btn btn-secondary btn-sm" id="btn-configure-month-plan" style="border-color: var(--primary-300); color: var(--primary-700);">
+                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                     Configure Plan for ${currentMonthName}
+                   </button>`
+              }
+            </div>
           </div>
 
-          <div class="ratio-progress-bar">
-            <div class="ratio-segment expense-seg" style="width: ${expensePercent}%;" title="Expenses: ${expensePercent}%"></div>
-            <div class="ratio-segment inv-seg" style="width: ${investmentPercent}%;" title="Investments: ${investmentPercent}%"></div>
-            <div class="ratio-segment savings-seg" style="width: ${savingsPercent}%;" title="Savings: ${savingsPercent}%"></div>
+          <!-- Allocation Buckets 4-Tile Grid -->
+          <div class="allocation-buckets-grid">
+            <!-- Bucket 1: Pocket Money Allowance -->
+            <div class="allocation-bucket-item">
+              <div class="bucket-top">
+                <div class="bucket-label-wrap">
+                  <span class="bucket-dot" style="background-color: ${isPocketOver ? '#f43f5e' : (pocketPercent > 70 ? '#f59e0b' : '#10b981')};"></span>
+                  <span class="bucket-name">Pocket Money Allowance</span>
+                </div>
+                <span class="bucket-percent font-mono ${isPocketOver ? 'text-danger font-bold' : ''}">${pocketPercent}% spent</span>
+              </div>
+              <div class="bucket-progress-bar">
+                <div class="bucket-progress-fill" style="width: ${pocketPercent}%; background: ${isPocketOver ? '#f43f5e' : (pocketPercent > 70 ? '#f59e0b' : '#10b981')};"></div>
+              </div>
+              <div class="bucket-figures">
+                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(pocketSpent)} <small>/ ${window.AppUtils.formatCurrency(plannedPocket)}</small></span>
+                <span class="figure-hint ${isPocketOver ? 'text-danger font-semibold' : 'text-success'}">
+                  ${isPocketOver ? `Over by ${window.AppUtils.formatCurrency(pocketSpent - plannedPocket)}` : `${window.AppUtils.formatCurrency(remainingPocket)} remaining`}
+                </span>
+              </div>
+            </div>
+
+            <!-- Bucket 2: Fixed EMIs Commitment -->
+            <div class="allocation-bucket-item">
+              <div class="bucket-top">
+                <div class="bucket-label-wrap">
+                  <span class="bucket-dot" style="background-color: #6366f1;"></span>
+                  <span class="bucket-name">Fixed Loan EMIs</span>
+                </div>
+                <span class="bucket-percent font-mono">${(plan?.emis || []).length} mandate${(plan?.emis || []).length === 1 ? '' : 's'}</span>
+              </div>
+              <div class="bucket-progress-bar">
+                <div class="bucket-progress-fill" style="width: ${emiPercent}%; background: linear-gradient(90deg, #818cf8, #6366f1);"></div>
+              </div>
+              <div class="bucket-figures">
+                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(plannedEmis)}</span>
+                <span class="figure-hint text-secondary font-mono">${emiSpent > 0 ? `Debited: ${window.AppUtils.formatCurrency(emiSpent)}` : 'Mandates Active'}</span>
+              </div>
+            </div>
+
+            <!-- Bucket 3: Investments & Wealth -->
+            <div class="allocation-bucket-item">
+              <div class="bucket-top">
+                <div class="bucket-label-wrap">
+                  <span class="bucket-dot" style="background-color: #8b5cf6;"></span>
+                  <span class="bucket-name">Investments & Wealth (SIPs/RD)</span>
+                </div>
+                <span class="bucket-percent font-mono">${(plan?.investments || []).length} plan${(plan?.investments || []).length === 1 ? '' : 's'}</span>
+              </div>
+              <div class="bucket-progress-bar">
+                <div class="bucket-progress-fill" style="width: ${plannedInvestments > 0 ? 100 : 0}%; background: linear-gradient(90deg, #c084fc, #8b5cf6);"></div>
+              </div>
+              <div class="bucket-figures">
+                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(plannedInvestments)}</span>
+                <span class="figure-hint text-primary">Monthly wealth building</span>
+              </div>
+            </div>
+
+            <!-- Bucket 4: Liquid Savings & Surplus -->
+            <div class="allocation-bucket-item">
+              <div class="bucket-top">
+                <div class="bucket-label-wrap">
+                  <span class="bucket-dot" style="background-color: #10b981;"></span>
+                  <span class="bucket-name">Net Liquid Savings</span>
+                </div>
+                <span class="bucket-percent font-mono text-success">${savingsRate}% rate</span>
+              </div>
+              <div class="bucket-progress-bar">
+                <div class="bucket-progress-fill" style="width: ${Math.max(0, Math.min(savingsRate, 100))}%; background: linear-gradient(90deg, #34d399, #10b981);"></div>
+              </div>
+              <div class="bucket-figures">
+                <span class="figure-main font-mono" style="color: ${totalSavings >= 0 ? '#10b981' : '#f43f5e'};">${window.AppUtils.formatCurrency(totalSavings)}</span>
+                <span class="figure-hint ${totalSavings >= 0 ? 'text-success' : 'text-danger'}">${totalSavings >= 0 ? 'Retained in bank' : 'Deficit Alert'}</span>
+              </div>
+            </div>
           </div>
 
-          <div class="ratio-legend">
-            <div class="ratio-legend-item">
-              <span class="dot" style="background-color: #f43f5e;"></span>
-              <span>Expenses: <strong>${window.AppUtils.formatCurrency(totalExpenses)}</strong> (${expensePercent}%)</span>
+          <!-- Ratio Progress Bar inside Allocation Card -->
+          <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px dashed var(--border-light);">
+            <div class="ratio-bar-header" style="margin-bottom: 0.65rem;">
+              <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">
+                Income Allocation Ratio: Expenses (${expensePercent}%) + Wealth Investments (${investmentPercent}%) + Savings (${savingsPercent}%)
+              </span>
+              <span class="badge ${isSurplus ? 'badge-success' : 'badge-danger'}">
+                ${isSurplus ? '● Budget Balanced' : '● Deficit Alert'}
+              </span>
             </div>
-            <div class="ratio-legend-item">
-              <span class="dot" style="background-color: #8b5cf6;"></span>
-              <span>Investments & Wealth: <strong>${window.AppUtils.formatCurrency(activeInvestments)}</strong> (${investmentPercent}%)</span>
+            <div class="ratio-progress-bar" style="margin-bottom: 0.5rem;">
+              <div class="ratio-segment expense-seg" style="width: ${expensePercent}%;" title="Expenses: ${expensePercent}%"></div>
+              <div class="ratio-segment inv-seg" style="width: ${investmentPercent}%;" title="Investments: ${investmentPercent}%"></div>
+              <div class="ratio-segment savings-seg" style="width: ${savingsPercent}%;" title="Savings: ${savingsPercent}%"></div>
             </div>
-            <div class="ratio-legend-item">
-              <span class="dot" style="background-color: #10b981;"></span>
-              <span>Net Liquid Savings: <strong>${window.AppUtils.formatCurrency(totalSavings)}</strong> (${savingsPercent}%)</span>
+            <div class="ratio-legend">
+              <div class="ratio-legend-item">
+                <span class="dot" style="background-color: #f43f5e;"></span>
+                <span>Expenses: <strong>${window.AppUtils.formatCurrency(totalExpenses)}</strong></span>
+              </div>
+              <div class="ratio-legend-item">
+                <span class="dot" style="background-color: #8b5cf6;"></span>
+                <span>Investments: <strong>${window.AppUtils.formatCurrency(activeInvestments)}</strong></span>
+              </div>
+              <div class="ratio-legend-item">
+                <span class="dot" style="background-color: #10b981;"></span>
+                <span>Net Savings: <strong>${window.AppUtils.formatCurrency(totalSavings)}</strong></span>
+              </div>
             </div>
           </div>
         </section>
 
-        <!-- 4. VISUAL CHARTS SECTION (2 COLUMNS ON DESKTOP, CAROUSEL/STACK ON MOBILE) -->
+        <!-- 4. VISUAL CHARTS SECTION (MONTH-WISE & YEAR-WISE COMPARISONS) -->
         <section class="charts-grid">
-          <!-- CHART 1: 12-Month Expense Trends -->
+          <!-- CHART 1: 12-Month vs Multi-Year Expense Trends -->
           <div class="card chart-card">
             <div class="chart-card-header">
               <div>
-                <h3 class="card-title">
+                <h3 class="card-title" id="trend-chart-title">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                     <line x1="18" y1="20" x2="18" y2="10"></line>
                     <line x1="12" y1="20" x2="12" y2="4"></line>
                     <line x1="6" y1="20" x2="6" y2="14"></line>
                   </svg>
-                  12-Month Expense Trends (${this.selectedYear})
+                  <span>${this.trendsViewMode === 'monthly' ? `12-Month Expense Trends (${this.selectedYear})` : 'Multi-Year Expense Comparison'}</span>
                 </h3>
-                <p class="card-subtitle">Monthly expense aggregate from MongoDB</p>
+                <p class="card-subtitle" id="trend-chart-subtitle">${this.trendsViewMode === 'monthly' ? 'Monthly expense aggregate from MongoDB' : 'Year-over-year expense totals'}</p>
               </div>
-              <span class="badge badge-primary font-mono" id="yearly-total-badge">
-                Yearly: ₹0
-              </span>
+
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge badge-primary font-mono" id="yearly-total-badge">
+                  Yearly: ₹0
+                </span>
+
+                <!-- Period Pill Switcher for Chart 1: Month-wise vs Year-wise -->
+                <div class="chart-period-tabs">
+                  <button type="button" class="tab-pill ${this.trendsViewMode === 'monthly' ? 'active' : ''}" data-trend-mode="monthly">12 Months</button>
+                  <button type="button" class="tab-pill ${this.trendsViewMode === 'yearly' ? 'active' : ''}" data-trend-mode="yearly">Multi-Year</button>
+                </div>
+              </div>
             </div>
 
             <div class="chart-canvas-area" id="monthly-trend-chart-container">
-              <!-- Rendered by window.AppCharts.renderMonthlyBarChart -->
+              <!-- Rendered by window.AppCharts.renderMonthlyBarChart or renderYearlyBarChart -->
             </div>
           </div>
 
@@ -650,13 +810,22 @@ window.DashboardView = {
     const donutContainer = document.getElementById('category-donut-chart-container');
     const yearlyBadge = document.getElementById('yearly-total-badge');
 
-    // 1. Monthly Trends Bar Chart
+    // 1. Monthly Trends or Multi-Year Bar Chart
     if (trendContainer && window.AppCharts) {
-      window.AppCharts.renderMonthlyBarChart(trendContainer, this.monthlyTrendsData, this.selectedMonth);
+      if (this.trendsViewMode === 'monthly') {
+        window.AppCharts.renderMonthlyBarChart(trendContainer, this.monthlyTrendsData, this.selectedMonth);
 
-      const yearlySum = (this.monthlyTrendsData || []).reduce((acc, m) => acc + (Number(m.totalAmount) || 0), 0);
-      if (yearlyBadge) {
-        yearlyBadge.textContent = `Yearly: ${window.AppUtils.formatCurrency(yearlySum)}`;
+        const yearlySum = (this.monthlyTrendsData || []).reduce((acc, m) => acc + (Number(m.totalAmount) || 0), 0);
+        if (yearlyBadge) {
+          yearlyBadge.textContent = `Yearly: ${window.AppUtils.formatCurrency(yearlySum)}`;
+        }
+      } else {
+        window.AppCharts.renderYearlyBarChart(trendContainer, this.yearlyTrendsData, this.selectedYear);
+
+        const multiYearSum = (this.yearlyTrendsData || []).reduce((acc, y) => acc + (Number(y.totalAmount) || 0), 0);
+        if (yearlyBadge) {
+          yearlyBadge.textContent = `Total: ${window.AppUtils.formatCurrency(multiYearSum)}`;
+        }
       }
     }
 
@@ -850,13 +1019,60 @@ window.DashboardView = {
     if (quickAddBtn) quickAddBtn.onclick = focusAddForm;
     if (inlineAddBtn) inlineAddBtn.onclick = focusAddForm;
 
-    // 4. Onboarding button if financial plan is not set
+    // 4. Onboarding & Month Plan Config Triggers
     const onboardingBtn = document.getElementById('btn-goto-profile-setup');
-    if (onboardingBtn) {
-      onboardingBtn.onclick = () => {
-        if (window.AppNavigation) window.AppNavigation.navigate('profile');
+    const btnConfigureMonthPlan = document.getElementById('btn-configure-month-plan');
+
+    const openProfileForMonth = async () => {
+      if (window.ProfileView) {
+        window.ProfileView.selectedYear = this.selectedYear;
+        window.ProfileView.selectedMonth = this.selectedMonth;
+        const monthStr = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
+        await window.ProfileView.loadMonthPlan(monthStr);
+        window.ProfileView.render();
+      }
+      if (window.AppNavigation) window.AppNavigation.navigate('profile');
+    };
+
+    if (onboardingBtn) onboardingBtn.onclick = openProfileForMonth;
+    if (btnConfigureMonthPlan) btnConfigureMonthPlan.onclick = openProfileForMonth;
+
+    // 4b. Chart 1 Trend Mode Toggle (12 Months vs Multi-Year)
+    const trendPills = container.querySelectorAll('.tab-pill[data-trend-mode]');
+    trendPills.forEach(pill => {
+      pill.onclick = async () => {
+        const mode = pill.getAttribute('data-trend-mode');
+        if (mode && mode !== this.trendsViewMode) {
+          this.trendsViewMode = mode;
+
+          if (mode === 'yearly' && !this.yearlyTrendsData) {
+            window.Toast.show('Loading Multi-Year Data...', 'Aggregating year-over-year expenses...', 'info', 1000);
+            const yRes = await window.DashboardService.getExpensesByYear().catch(() => null);
+            if (yRes?.success) this.yearlyTrendsData = yRes.data || [];
+          }
+
+          // Update chart title & subtitle
+          const titleEl = document.getElementById('trend-chart-title');
+          const subEl = document.getElementById('trend-chart-subtitle');
+          if (titleEl) {
+            const span = titleEl.querySelector('span');
+            if (span) {
+              span.textContent = mode === 'monthly'
+                ? `12-Month Expense Trends (${this.selectedYear})`
+                : 'Multi-Year Expense Comparison';
+            }
+          }
+          if (subEl) {
+            subEl.textContent = mode === 'monthly'
+              ? 'Monthly expense aggregate from MongoDB'
+              : 'Year-over-year expense totals';
+          }
+
+          trendPills.forEach(p => p.classList.toggle('active', p === pill));
+          this.renderCharts();
+        }
       };
-    }
+    });
 
     // 5. Category Period Toggle (Month vs Year)
     const periodPills = container.querySelectorAll('.tab-pill[data-cat-period]');
