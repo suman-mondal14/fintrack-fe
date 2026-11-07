@@ -220,7 +220,7 @@ window.DashboardView = {
     const wishTitles = wishList.map(w => (w.title || '').toLowerCase().trim()).filter(Boolean);
 
     // Real-time spent breakdown by explicit type and smart category mapping
-    const pocketSpent = (this.expensesList || []).reduce((sum, exp) => {
+    const rawPocket = (this.expensesList || []).reduce((sum, exp) => {
       if (exp.type === 'Pocket Money') return sum + (Number(exp.amount) || 0);
       if (!exp.type) {
         const cat = (exp.category || '').toLowerCase();
@@ -230,8 +230,9 @@ window.DashboardView = {
       }
       return sum;
     }, 0);
+    const pocketSpent = Math.round(rawPocket * 100) / 100;
 
-    const wishSpent = (this.expensesList || []).reduce((sum, exp) => {
+    const rawWish = (this.expensesList || []).reduce((sum, exp) => {
       if (exp.type === 'Wish') return sum + (Number(exp.amount) || 0);
       if (!exp.type) {
         const cat = (exp.category || '').toLowerCase();
@@ -248,8 +249,9 @@ window.DashboardView = {
       }
       return sum;
     }, 0);
+    const wishSpent = Math.round(rawWish * 100) / 100;
 
-    const emiSpent = (this.expensesList || []).reduce((sum, exp) => {
+    const rawEmi = (this.expensesList || []).reduce((sum, exp) => {
       if (exp.type === 'EMI') return sum + (Number(exp.amount) || 0);
       if (!exp.type) {
         const cat = (exp.category || '').toLowerCase();
@@ -260,26 +262,28 @@ window.DashboardView = {
       }
       return sum;
     }, 0);
+    const emiSpent = Math.round(rawEmi * 100) / 100;
 
-    const investmentSpent = (this.expensesList || []).reduce((sum, exp) => {
+    const rawInvestment = (this.expensesList || []).reduce((sum, exp) => {
       if (exp.type === 'Investment') return sum + (Number(exp.amount) || 0);
       return sum;
     }, 0);
+    const investmentSpent = Math.round(rawInvestment * 100) / 100;
 
     // Pocket Money progress & limits
     const isPocketOver = plannedPocket > 0 && pocketSpent > plannedPocket;
     const pocketPercent = plannedPocket > 0 ? Math.min(Math.round((pocketSpent / plannedPocket) * 100), 100) : (pocketSpent > 0 ? 100 : 0);
-    const remainingPocket = Math.max(0, plannedPocket - pocketSpent);
+    const remainingPocket = Math.round(Math.max(0, plannedPocket - pocketSpent) * 100) / 100;
 
     // Wish Expenses progress & limits
     const isWishOver = plannedWishes > 0 && wishSpent > plannedWishes;
     const wishPercent = plannedWishes > 0 ? Math.min(Math.round((wishSpent / plannedWishes) * 100), 100) : (wishSpent > 0 ? 100 : 0);
-    const remainingWish = Math.max(0, plannedWishes - wishSpent);
+    const remainingWish = Math.round(Math.max(0, plannedWishes - wishSpent) * 100) / 100;
 
     const emiPercent = plannedEmis > 0 ? Math.min(Math.round((emiSpent / plannedEmis) * 100), 100) : (plannedEmis > 0 ? 0 : 100);
 
     // Spending Ratios across types: Pocket Money vs Wish vs Fixed EMIs
-    const totalTrackedExpenses = pocketSpent + wishSpent + emiSpent + investmentSpent || totalExpenses;
+    const totalTrackedExpenses = Math.round((pocketSpent + wishSpent + emiSpent + investmentSpent || totalExpenses) * 100) / 100;
     const pocketRatio = totalTrackedExpenses > 0 ? Math.round((pocketSpent / totalTrackedExpenses) * 100) : 0;
     const wishRatio = totalTrackedExpenses > 0 ? Math.round((wishSpent / totalTrackedExpenses) * 100) : 0;
     const emiRatio = totalTrackedExpenses > 0 ? Math.round((emiSpent / totalTrackedExpenses) * 100) : 0;
@@ -287,10 +291,10 @@ window.DashboardView = {
 
     // Combined Pocket Money & Wish Expenses (Single Flexible Spending Pool)
     const plannedFlexible = plannedPocket + plannedWishes;
-    const flexibleSpent = pocketSpent + wishSpent;
+    const flexibleSpent = Math.round((pocketSpent + wishSpent) * 100) / 100;
     const isFlexibleOver = plannedFlexible > 0 && flexibleSpent > plannedFlexible;
     const flexiblePercent = plannedFlexible > 0 ? Math.min(Math.round((flexibleSpent / plannedFlexible) * 100), 100) : (flexibleSpent > 0 ? 100 : 0);
-    const remainingFlexible = Math.max(0, plannedFlexible - flexibleSpent);
+    const remainingFlexible = Math.round(Math.max(0, plannedFlexible - flexibleSpent) * 100) / 100;
 
     // Calculate allocation percentage ratios
     const expensePercent = totalIncome > 0 ? Math.min(Math.round((totalExpenses / totalIncome) * 100), 100) : 0;
@@ -958,9 +962,9 @@ window.DashboardView = {
                         id="expense-amount"
                         name="amount"
                         class="form-input font-mono font-semibold"
-                        placeholder="0"
-                        min="1"
-                        step="1"
+                        placeholder="0.00"
+                        min="0.01"
+                        step="any"
                         required
                       />
                     </div>
@@ -1515,7 +1519,8 @@ window.DashboardView = {
         e.preventDefault();
 
         const title = expenseForm.elements['title'].value.trim();
-        const amount = parseFloat(expenseForm.elements['amount'].value);
+        const rawAmount = parseFloat(expenseForm.elements['amount'].value);
+        const amount = Math.round(rawAmount * 100) / 100;
         const category = expenseForm.elements['category'].value;
         const type = expenseForm.elements['type']?.value || ((category === 'Shopping' || category === 'Wish Shopping' || category === 'Entertainment') ? 'Wish' : 'Pocket Money');
         const paymentMethod = expenseForm.elements['paymentMethod'].value;
@@ -1544,7 +1549,7 @@ window.DashboardView = {
             notes
           });
 
-          window.Toast.show('Expense Saved!', `Recorded ₹${amount.toLocaleString('en-IN')} (${type}) for ${title}.`, 'success');
+          window.Toast.show('Expense Saved!', `Recorded ${window.AppUtils.formatCurrency(amount)} (${type}) for ${title}.`, 'success');
 
           // Reset form & focus
           expenseForm.reset();

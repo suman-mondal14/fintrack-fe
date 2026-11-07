@@ -4,16 +4,19 @@
 
 window.AppUtils = {
   /**
-   * Format number as Indian Rupee (INR) currency
-   * @param {number} amount
-   * @returns {string} e.g. "₹25,000"
+   * Format number as Indian Rupee (INR) currency with precise paise/cents support
+   * @param {number|string} amount
+   * @param {boolean} [forceDecimals=false] Whether to always show 2 decimal places (e.g. ₹253.00)
+   * @returns {string} e.g. "₹1,194.24" or "₹25,000"
    */
-  formatCurrency(amount) {
+  formatCurrency(amount, forceDecimals = false) {
     const num = Number(amount) || 0;
+    const hasDecimals = (num % 1 !== 0);
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-      maximumFractionDigits: 0
+      minimumFractionDigits: (hasDecimals || forceDecimals) ? 2 : 0,
+      maximumFractionDigits: 2
     }).format(num);
   },
 
