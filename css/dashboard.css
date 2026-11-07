@@ -53,6 +53,17 @@
   color: var(--primary-600);
 }
 
+.period-arrow:disabled,
+.period-arrow.disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  background-color: var(--bg-surface-subtle) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+}
+
 .period-current-badge {
   display: flex;
   align-items: center;
@@ -208,11 +219,33 @@
   flex-shrink: 0;
 }
 
-/* 4. Charts Grid: 12-Month Trends + Category Donut */
+/* 4. Charts Grid: 12-Month Expense Trends + 12-Month Savings Trends + Category Donut */
 .charts-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: repeat(2, 1fr);
   gap: 1.25rem;
+}
+
+.category-breakdown-card {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
+  .category-breakdown-card .donut-container {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    gap: 2.5rem;
+    padding: 0.5rem 1rem;
+  }
+
+  .category-breakdown-card .donut-legend-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem 1.5rem;
+    max-height: none;
+    flex: 1;
+  }
 }
 
 .chart-card {
@@ -281,13 +314,18 @@
   transform-origin: bottom center;
 }
 
-.chart-bar-group:hover .chart-bar-rect {
+.chart-bar-group:hover .chart-bar-rect,
+.chart-savings-bar-group:hover .chart-bar-rect {
   filter: brightness(1.12);
   transform: scaleY(1.03);
 }
 
 .chart-bar-rect.current-month-bar {
   filter: drop-shadow(0 4px 6px rgba(99, 102, 241, 0.3));
+}
+
+.chart-savings-bar-group .chart-bar-rect.current-month-bar {
+  filter: drop-shadow(0 4px 6px rgba(16, 185, 129, 0.35));
 }
 
 .chart-tooltip {
@@ -339,8 +377,8 @@
 
 .donut-graphic-wrap {
   position: relative;
-  width: 160px;
-  height: 160px;
+  width: 190px;
+  height: 190px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -355,29 +393,43 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
   pointer-events: none;
-  max-width: 110px;
+  width: 125px;
+  height: 125px;
+  border-radius: 50%;
+  padding: 0.25rem;
 }
 
 .donut-center-label {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
+  font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+  line-height: 1.1;
 }
 
 .donut-center-value {
-  font-size: 1.05rem;
+  font-size: 1.25rem;
   font-weight: 800;
   color: var(--text-main);
   line-height: 1.2;
+  margin: 0.15rem 0;
+  white-space: nowrap;
 }
 
 .donut-center-count {
   font-size: 0.725rem;
   color: var(--primary-600);
   font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .donut-legend-list {
@@ -478,6 +530,8 @@
 
 .empty-donut-ring {
   position: relative;
+  width: 190px;
+  height: 190px;
   display: flex;
   align-items: center;
   justify-content: center;

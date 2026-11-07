@@ -11,6 +11,9 @@ window.DashboardView = {
   categoryPeriod: 'month', // 'month' | 'year'
   trendsViewMode: 'monthly', // 'monthly' | 'yearly'
   yearlyTrendsData: null,
+  savingsTrendsViewMode: 'monthly', // 'monthly' | 'yearly'
+  monthlySavingsData: null,
+  yearlySavingsData: null,
   currentMonthPlan: null,
   hasMonthPlan: false,
   summaryData: null,
@@ -59,8 +62,12 @@ window.DashboardView = {
         `;
       }
 
+      if (window.AuthService && !window.AuthService.getAccountCreationDate()) {
+        await window.AuthService.fetchProfile().catch(() => null);
+      }
+
       const targetMonthStr = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
-      const [summaryRes, trendsRes, categoryRes, expensesRes, planRes] = await Promise.allSettled([
+      const [summaryRes, trendsRes, categoryRes, expensesRes, planRes, savingsRes] = await Promise.allSettled([
         window.DashboardService.getSummary(this.selectedYear, this.selectedMonth),
         window.DashboardService.getExpensesByMonth(this.selectedYear),
         window.DashboardService.getCategoryBreakdown(this.categoryPeriod, this.selectedYear, this.selectedMonth),
@@ -70,7 +77,8 @@ window.DashboardView = {
           paymentMethod: this.filterPaymentMethod,
           search: this.searchQuery
         }),
-        window.FinancialService.getMonthPlan(targetMonthStr)
+        window.FinancialService.getMonthPlan(targetMonthStr),
+        window.DashboardService.getSavingsByMonth(this.selectedYear)
       ]);
 
       if (summaryRes.status === 'fulfilled' && summaryRes.value?.success) {
@@ -105,10 +113,61 @@ window.DashboardView = {
         this.currentMonthPlan = null;
       }
 
-      // If multi-year mode is selected, load yearly aggregate
+      // Savings Data Handling with local fallback
+      if (savingsRes.status === 'fulfilled' && savingsRes.value?.success) {
+        this.monthlySavingsData = savingsRes.value.data || [];
+      } else {
+        const plannedIncome = Number(this.currentMonthPlan?.monthlyIncome) || Number(this.summaryData?.totalMonthlyIncome) || 0;
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = now.getMonth() + 1;
+
+        this.monthlySavingsData = (this.monthlyTrendsData || []).map(m => {
+          const monthNum = m.monthIndex;
+          const isBeforeCreation = window.AuthService ? !window.AuthService.canNavigateToMonth(this.selectedYear, monthNum) : false;
+          const isFuture = (this.selectedYear > currentYear) || (this.selectedYear === currentYear && monthNum > currentMonth);
+          const expense = Number(m.totalAmount) || 0;
+
+          // If before account creation or in future without activity, do not show phantom data
+          if (isBeforeCreation || (isFuture && expense === 0)) {
+            return {
+              monthIndex: monthNum,
+              month: m.month,
+              year: this.selectedYear,
+              income: 0,
+              expense: 0,
+              savings: 0,
+              savingsRate: 0,
+              count: 0,
+              isBeforeCreation,
+              isFuture
+            };
+          }
+
+          const savings = plannedIncome - expense;
+          const savingsRate = plannedIncome > 0 ? Number(((savings / plannedIncome) * 100).toFixed(1)) : 0;
+          return {
+            monthIndex: monthNum,
+            month: m.month,
+            year: this.selectedYear,
+            income: plannedIncome,
+            expense,
+            savings,
+            savingsRate,
+            count: m.count || 0,
+            isBeforeCreation: false
+          };
+        });
+      }
+
+      // If multi-year mode is selected, load yearly expense & savings aggregates
       if (this.trendsViewMode === 'yearly' && !this.yearlyTrendsData) {
         const yRes = await window.DashboardService.getExpensesByYear().catch(() => null);
         if (yRes?.success) this.yearlyTrendsData = yRes.data || [];
+      }
+      if (this.savingsTrendsViewMode === 'yearly' && !this.yearlySavingsData) {
+        const ysRes = await window.DashboardService.getSavingsByYear().catch(() => null);
+        if (ysRes?.success) this.yearlySavingsData = ysRes.data || [];
       }
     } catch (err) {
       console.warn('Dashboard data fetch note:', err.message);
@@ -180,13 +239,23 @@ window.DashboardView = {
     const investmentPercent = totalIncome > 0 ? Math.min(Math.round((activeInvestments / totalIncome) * 100), 100) : 0;
     const savingsPercent = totalIncome > 0 ? Math.max(0, 100 - expensePercent - investmentPercent) : 0;
 
+    // Account creation date restriction
+    const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
+    const creationMonthLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : '';
+
     container.innerHTML = `
       <div class="dashboard-wrapper">
 
         <!-- 1. TOP MOBILE-FRIENDLY PERIOD SELECTOR & ACTIONS -->
         <div class="dashboard-top-bar">
           <div class="period-navigator">
-            <button type="button" class="btn-icon period-arrow" id="btn-prev-month" title="Previous Month">
+            <button
+              type="button"
+              class="btn-icon period-arrow ${!canGoPrev ? 'disabled' : ''}"
+              id="btn-prev-month"
+              title="${!canGoPrev ? `Account created in ${creationMonthLabel}. Cannot navigate to earlier months.` : 'Previous Month'}"
+              ${!canGoPrev ? 'disabled' : ''}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <polyline points="15 18 9 12 15 6"></polyline>
               </svg>
@@ -494,8 +563,39 @@ window.DashboardView = {
             </div>
           </div>
 
-          <!-- CHART 2: Category Breakdown Donut -->
-          <div class="card chart-card">
+          <!-- CHART 2: 12-Month vs Multi-Year Savings Trends -->
+          <div class="card chart-card savings-chart-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="card-title text-success" id="savings-chart-title">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                  </svg>
+                  <span>${this.savingsTrendsViewMode === 'monthly' ? `12-Month Savings Trends (${this.selectedYear})` : 'Multi-Year Savings Comparison'}</span>
+                </h3>
+                <p class="card-subtitle" id="savings-chart-subtitle">${this.savingsTrendsViewMode === 'monthly' ? 'Net monthly liquid surplus & savings rate' : 'Year-over-year net retained surplus'}</p>
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge badge-success font-mono" id="savings-yearly-badge">
+                  Net Saved: ₹0
+                </span>
+
+                <!-- Period Pill Switcher for Chart 2: Savings 12 Months vs Multi-Year -->
+                <div class="chart-period-tabs">
+                  <button type="button" class="tab-pill ${this.savingsTrendsViewMode === 'monthly' ? 'active' : ''}" data-savings-mode="monthly">12 Months</button>
+                  <button type="button" class="tab-pill ${this.savingsTrendsViewMode === 'yearly' ? 'active' : ''}" data-savings-mode="yearly">Multi-Year</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart-canvas-area" id="monthly-savings-chart-container">
+              <!-- Rendered by window.AppCharts.renderSavingsBarChart or renderYearlySavingsBarChart -->
+            </div>
+          </div>
+
+          <!-- CHART 3: Category Breakdown Donut -->
+          <div class="card chart-card category-breakdown-card">
             <div class="chart-card-header">
               <div>
                 <h3 class="card-title">
@@ -814,7 +914,7 @@ window.DashboardView = {
     const donutContainer = document.getElementById('category-donut-chart-container');
     const yearlyBadge = document.getElementById('yearly-total-badge');
 
-    // 1. Monthly Trends or Multi-Year Bar Chart
+    // 1. Monthly Trends or Multi-Year Bar Chart (Expenses)
     if (trendContainer && window.AppCharts) {
       if (this.trendsViewMode === 'monthly') {
         window.AppCharts.renderMonthlyBarChart(trendContainer, this.monthlyTrendsData, this.selectedMonth);
@@ -833,7 +933,34 @@ window.DashboardView = {
       }
     }
 
-    // 2. Category Donut Chart
+    // 2. Savings Trends or Multi-Year Bar Chart (Net Savings)
+    const savingsContainer = document.getElementById('monthly-savings-chart-container');
+    const savingsBadge = document.getElementById('savings-yearly-badge');
+    if (savingsContainer && window.AppCharts) {
+      if (this.savingsTrendsViewMode === 'monthly') {
+        window.AppCharts.renderSavingsBarChart(savingsContainer, this.monthlySavingsData, this.selectedMonth);
+
+        const yearlyNetSaved = (this.monthlySavingsData || [])
+          .filter(m => !m.isBeforeCreation)
+          .reduce((acc, m) => acc + (Number(m.savings) || 0), 0);
+        if (savingsBadge) {
+          const isSurplus = yearlyNetSaved >= 0;
+          savingsBadge.textContent = `${isSurplus ? 'Net Saved' : 'Deficit'}: ${window.AppUtils.formatCurrency(Math.abs(yearlyNetSaved))}`;
+          savingsBadge.className = `badge ${isSurplus ? 'badge-success' : 'badge-danger'} font-mono`;
+        }
+      } else {
+        window.AppCharts.renderYearlySavingsBarChart(savingsContainer, this.yearlySavingsData, this.selectedYear);
+
+        const multiYearSaved = (this.yearlySavingsData || []).reduce((acc, y) => acc + (Number(y.savings) || 0), 0);
+        if (savingsBadge) {
+          const isSurplus = multiYearSaved >= 0;
+          savingsBadge.textContent = `${isSurplus ? 'Total Saved' : 'Total Deficit'}: ${window.AppUtils.formatCurrency(Math.abs(multiYearSaved))}`;
+          savingsBadge.className = `badge ${isSurplus ? 'badge-success' : 'badge-danger'} font-mono`;
+        }
+      }
+    }
+
+    // 3. Category Donut Chart
     if (donutContainer && window.AppCharts) {
       const totalExpense = (this.categoryData || []).reduce((acc, c) => acc + (Number(c.totalAmount) || 0), 0);
       window.AppCharts.renderCategoryDonutChart(donutContainer, this.categoryData, totalExpense);
@@ -978,6 +1105,12 @@ window.DashboardView = {
 
     if (btnPrevMonth) {
       btnPrevMonth.onclick = async () => {
+        if (window.AuthService && !window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth)) {
+          const creationMonthLabel = window.AuthService.getAccountCreationMonthLabel();
+          window.Toast.show('Month Restricted', `Your account was created in ${creationMonthLabel}. You cannot view earlier months.`, 'warning');
+          return;
+        }
+
         if (this.selectedMonth === 1) {
           this.selectedMonth = 12;
           this.selectedYear -= 1;
@@ -1073,6 +1206,43 @@ window.DashboardView = {
           }
 
           trendPills.forEach(p => p.classList.toggle('active', p === pill));
+          this.renderCharts();
+        }
+      };
+    });
+
+    // 4c. Chart 2 Savings Trend Mode Toggle (12 Months vs Multi-Year)
+    const savingsPills = container.querySelectorAll('.tab-pill[data-savings-mode]');
+    savingsPills.forEach(pill => {
+      pill.onclick = async () => {
+        const mode = pill.getAttribute('data-savings-mode');
+        if (mode && mode !== this.savingsTrendsViewMode) {
+          this.savingsTrendsViewMode = mode;
+
+          if (mode === 'yearly' && !this.yearlySavingsData) {
+            window.Toast.show('Loading Multi-Year Savings...', 'Aggregating year-over-year savings...', 'info', 1000);
+            const ysRes = await window.DashboardService.getSavingsByYear().catch(() => null);
+            if (ysRes?.success) this.yearlySavingsData = ysRes.data || [];
+          }
+
+          // Update savings chart title & subtitle
+          const titleEl = document.getElementById('savings-chart-title');
+          const subEl = document.getElementById('savings-chart-subtitle');
+          if (titleEl) {
+            const span = titleEl.querySelector('span');
+            if (span) {
+              span.textContent = mode === 'monthly'
+                ? `12-Month Savings Trends (${this.selectedYear})`
+                : 'Multi-Year Savings Comparison';
+            }
+          }
+          if (subEl) {
+            subEl.textContent = mode === 'monthly'
+              ? 'Net monthly liquid surplus & savings rate'
+              : 'Year-over-year net retained surplus';
+          }
+
+          savingsPills.forEach(p => p.classList.toggle('active', p === pill));
           this.renderCharts();
         }
       };

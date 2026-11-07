@@ -48,7 +48,8 @@ window.AuthService = {
         id: response.user.id || response.user._id,
         name: response.user.name,
         email: response.user.email,
-        phone: response.user.phone
+        phone: response.user.phone,
+        createdAt: response.user.createdAt
       });
 
       // 4. Synchronize into in-memory AppState personal details
@@ -56,7 +57,8 @@ window.AuthService = {
         window.AppState.profile.personal = {
           name: response.user.name,
           phone: response.user.phone,
-          email: response.user.email
+          email: response.user.email,
+          createdAt: response.user.createdAt
         };
         window.AppState.notify();
       }
@@ -87,7 +89,8 @@ window.AuthService = {
         id: response.user.id || response.user._id,
         name: response.user.name,
         email: response.user.email,
-        phone: response.user.phone
+        phone: response.user.phone,
+        createdAt: response.user.createdAt
       });
 
       // Synchronize into in-memory AppState personal details
@@ -95,7 +98,8 @@ window.AuthService = {
         window.AppState.profile.personal = {
           name: response.user.name,
           phone: response.user.phone,
-          email: response.user.email
+          email: response.user.email,
+          createdAt: response.user.createdAt
         };
         window.AppState.notify();
       }
@@ -119,7 +123,8 @@ window.AuthService = {
           id: response.user.id || response.user._id,
           name: response.user.name,
           email: response.user.email,
-          phone: response.user.phone
+          phone: response.user.phone,
+          createdAt: response.user.createdAt
         });
 
         // Sync with in-memory AppState
@@ -127,7 +132,8 @@ window.AuthService = {
           window.AppState.profile.personal = {
             name: response.user.name,
             phone: response.user.phone,
-            email: response.user.email
+            email: response.user.email,
+            createdAt: response.user.createdAt
           };
           window.AppState.notify();
         }
@@ -194,5 +200,67 @@ window.AuthService = {
     if (notifyUI && window.AppState) {
       window.AppState.resetDefaults();
     }
+  },
+
+  /**
+   * Get user account creation date
+   * @returns {Date|null}
+   */
+  getAccountCreationDate() {
+    const user = this.getCurrentUser();
+    const createdStr = user?.createdAt || window.AppState?.profile?.personal?.createdAt;
+    if (createdStr) {
+      const d = new Date(createdStr);
+      if (!isNaN(d.getTime())) return d;
+    }
+    return null;
+  },
+
+  /**
+   * Get formatted month and year of account creation (e.g. "November 2026")
+   * @returns {string}
+   */
+  getAccountCreationMonthLabel() {
+    const d = this.getAccountCreationDate();
+    if (!d) return 'account creation month';
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    return `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+  },
+
+  /**
+   * Check if a given year and month is on or after the user's account creation month
+   * @param {number} year - full year (e.g. 2026)
+   * @param {number} month - 1-12
+   * @returns {boolean}
+   */
+  canNavigateToMonth(year, month) {
+    const createdDate = this.getAccountCreationDate();
+    if (!createdDate) return true;
+
+    const minYear = createdDate.getFullYear();
+    const minMonth = createdDate.getMonth() + 1;
+
+    if (year < minYear) return false;
+    if (year === minYear && month < minMonth) return false;
+    return true;
+  },
+
+  /**
+   * Check if user can navigate to previous month from currentYear/currentMonth
+   * @param {number} currentYear
+   * @param {number} currentMonth
+   * @returns {boolean}
+   */
+  canGoPreviousMonth(currentYear, currentMonth) {
+    let targetMonth = currentMonth - 1;
+    let targetYear = currentYear;
+    if (targetMonth === 0) {
+      targetMonth = 12;
+      targetYear -= 1;
+    }
+    return this.canNavigateToMonth(targetYear, targetMonth);
   }
 };

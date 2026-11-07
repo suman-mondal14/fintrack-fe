@@ -110,6 +110,11 @@ window.ProfileView = {
    */
   async changeMonth(delta) {
     if (delta === -1) {
+      if (window.AuthService && !window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth)) {
+        const creationMonthLabel = window.AuthService.getAccountCreationMonthLabel();
+        window.Toast.show('Month Restricted', `Your account was created in ${creationMonthLabel}. You cannot navigate to earlier months.`, 'warning');
+        return;
+      }
       if (this.selectedMonth === 1) {
         this.selectedMonth = 12;
         this.selectedYear -= 1;
@@ -213,6 +218,10 @@ window.ProfileView = {
     const isCurrent = this.isCurrentMonth();
     const monthLabel = this.getSelectedMonthLabel();
 
+    // Account creation date restriction
+    const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
+    const creationMonthLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : '';
+
     container.innerHTML = `
       <div class="profile-container">
         <!-- PROFILE HERO -->
@@ -249,7 +258,13 @@ window.ProfileView = {
         <!-- MONTH NAVIGATOR BAR (SHOW CURRENT MONTH & NAVIGATE MONTHS) -->
         <div class="profile-month-bar">
           <div class="profile-month-nav">
-            <button type="button" class="btn-icon month-nav-btn" id="btn-profile-prev-month" title="Previous Month">
+            <button
+              type="button"
+              class="btn-icon month-nav-btn ${!canGoPrev ? 'disabled' : ''}"
+              id="btn-profile-prev-month"
+              title="${!canGoPrev ? `Account created in ${creationMonthLabel}. Cannot view earlier months.` : 'Previous Month'}"
+              ${!canGoPrev ? 'disabled' : ''}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <polyline points="15 18 9 12 15 6"></polyline>
               </svg>

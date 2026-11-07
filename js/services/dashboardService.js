@@ -82,6 +82,32 @@ window.DashboardService = {
     }
 
     return await window.ApiClient.get(`/dashboard/recent-transactions?limit=${limit}`);
+  },
+
+  /**
+   * Fetch 12-month aggregated savings (Income - Expenses) for Bar/Area charts
+   * @param {number} year
+   * @returns {Promise<Object>} { success, year, yearlyIncome, yearlyExpenses, yearlySavings, data: [ { monthIndex, month, year, income, expense, savings, savingsRate } ] }
+   */
+  async getSavingsByMonth(year) {
+    if (!window.AuthService || !window.AuthService.isAuthenticated()) {
+      return null;
+    }
+
+    const targetYear = year || new Date().getFullYear();
+    return await window.ApiClient.get(`/dashboard/savings-by-month?year=${targetYear}`);
+  },
+
+  /**
+   * Fetch savings grouped by year for long-term multi-year trends
+   * @returns {Promise<Object>} { success, data: [ { year, income, expense, savings, savingsRate } ] }
+   */
+  async getSavingsByYear() {
+    if (!window.AuthService || !window.AuthService.isAuthenticated()) {
+      return null;
+    }
+
+    return await window.ApiClient.get('/dashboard/savings-by-year');
   }
 };
 

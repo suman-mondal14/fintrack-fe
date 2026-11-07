@@ -237,8 +237,8 @@ window.AppCharts = {
       container.innerHTML = `
         <div class="donut-empty-state">
           <div class="empty-donut-ring">
-            <svg viewBox="0 0 160 160" width="140" height="140">
-              <circle cx="80" cy="80" r="58" fill="none" stroke="#e2e8f0" stroke-width="18"/>
+            <svg viewBox="0 0 200 200" width="190" height="190" class="donut-svg">
+              <circle cx="100" cy="100" r="78" fill="none" stroke="#f1f5f9" stroke-width="18"/>
             </svg>
             <div class="empty-donut-center">
               <span>₹0</span>
@@ -253,9 +253,11 @@ window.AppCharts = {
       return;
     }
 
-    const size = 180;
-    const radius = 64;
-    const circumference = 2 * Math.PI * radius; // ~402.12
+    const size = 200;
+    const center = 100;
+    const radius = 78;
+    const strokeWidth = 18;
+    const circumference = 2 * Math.PI * radius; // ~490.09
     let accumulatedAngle = 0;
 
     const segmentsSvg = categoryData.map((item, index) => {
@@ -270,12 +272,12 @@ window.AppCharts = {
       return `
         <circle
           class="donut-segment"
-          cx="90"
-          cy="90"
+          cx="${center}"
+          cy="${center}"
           r="${radius}"
           fill="none"
           stroke="${color}"
-          stroke-width="22"
+          stroke-width="${strokeWidth}"
           stroke-dasharray="${strokeDash} ${strokeGap}"
           stroke-dashoffset="${strokeOffset}"
           data-category="${window.AppUtils.escapeHtml(item.category)}"
@@ -310,9 +312,9 @@ window.AppCharts = {
     container.innerHTML = `
       <div class="donut-container">
         <div class="donut-graphic-wrap">
-          <svg viewBox="0 0 ${size} ${size}" width="160" height="160" class="donut-svg">
-            <g transform="rotate(-90 90 90)">
-              <circle cx="90" cy="90" r="${radius}" fill="none" stroke="#f1f5f9" stroke-width="22"/>
+          <svg viewBox="0 0 ${size} ${size}" width="190" height="190" class="donut-svg">
+            <g transform="rotate(-90 ${center} ${center})">
+              <circle cx="${center}" cy="${center}" r="${radius}" fill="none" stroke="#f1f5f9" stroke-width="${strokeWidth}"/>
               ${segmentsSvg}
             </g>
           </svg>
@@ -342,11 +344,11 @@ window.AppCharts = {
     const highlight = (catName, amount, percent) => {
       segments.forEach(s => {
         if (s.getAttribute('data-category') === catName) {
-          s.style.strokeWidth = '28';
+          s.style.strokeWidth = '22';
           s.style.opacity = '1';
         } else {
-          s.style.strokeWidth = '20';
-          s.style.opacity = '0.4';
+          s.style.strokeWidth = '16';
+          s.style.opacity = '0.35';
         }
       });
 
@@ -357,7 +359,7 @@ window.AppCharts = {
 
     const reset = () => {
       segments.forEach(s => {
-        s.style.strokeWidth = '22';
+        s.style.strokeWidth = '18';
         s.style.opacity = '1';
       });
       if (centerLabel) centerLabel.textContent = 'Total Outflow';
@@ -516,5 +518,435 @@ window.AppCharts = {
     `;
 
     this.bindBarTooltips(container);
+  },
+
+  /**
+   * Render 12-Month Net Savings Bar Chart
+   * @param {HTMLElement} container
+   * @param {Array} savingsData [{ monthIndex, month, year, income, expense, savings, savingsRate }]
+   * @param {number} currentMonth (1-12)
+   */
+  renderSavingsBarChart(container, savingsData = [], currentMonth = new Date().getMonth() + 1) {
+    if (!container) return;
+
+    if (!Array.isArray(savingsData) || savingsData.length === 0) {
+      container.innerHTML = `
+        <div class="chart-empty-state">
+          <p>No savings data available</p>
+        </div>
+      `;
+      return;
+    }
+
+    const rawValues = savingsData
+      .filter(m => !m.isBeforeCreation)
+      .map(m => Number(m.savings) || 0);
+    const minVal = rawValues.length > 0 ? Math.min(...rawValues, 0) : 0;
+    const maxVal = rawValues.length > 0 ? Math.max(...rawValues, 5000) : 5000;
+    const hasDeficit = minVal < 0;
+
+    // Chart Dimensions
+    const width = 640;
+    const height = 240;
+    const paddingLeft = 58;
+    const paddingRight = 20;
+    const paddingTop = 25;
+    const paddingBottom = 40;
+
+    const plotWidth = width - paddingLeft - paddingRight;
+    const plotHeight = height - paddingTop - paddingBottom;
+    const barWidth = Math.min(plotWidth / savingsData.length - 12, 34);
+
+    let gridSvg = '';
+    let zeroY = paddingTop + plotHeight;
+
+    if (!hasDeficit) {
+      const gridLines = [0, 0.25, 0.5, 0.75, 1];
+      gridSvg = gridLines.map(ratio => {
+        const y = paddingTop + plotHeight * (1 - ratio);
+        const val = Math.round(maxVal * ratio);
+        const label = val >= 1000 ? `₹${(val / 1000).toFixed(0)}k` : `₹${val}`;
+        return `
+          <line x1="${paddingLeft}" y1="${y}" x2="${width - paddingRight}" y2="${y}" stroke="rgba(226, 232, 240, 0.7)" stroke-dasharray="${ratio === 0 ? 'none' : '3,3'}" stroke-width="1"/>
+          <text x="${paddingLeft - 8}" y="${y + 4}" fill="#94a3b8" font-size="10" font-family="var(--font-mono)" text-anchor="end">${label}</text>
+        `;
+      }).join('');
+      zeroY = paddingTop + plotHeight;
+    } else {
+      const totalRange = maxVal - minVal;
+      zeroY = paddingTop + plotHeight * (maxVal / totalRange);
+      const intervals = [minVal, minVal / 2, 0, maxVal / 2, maxVal];
+      gridSvg = intervals.map(val => {
+        const y = paddingTop + plotHeight * ((maxVal - val) / totalRange);
+        const isZero = Math.abs(val) < 1;
+        const prefix = val < 0 ? '-₹' : '₹';
+        const absVal = Math.abs(Math.round(val));
+        const label = absVal >= 1000 ? `${prefix}${(absVal / 1000).toFixed(0)}k` : `${prefix}${absVal}`;
+        return `
+          <line x1="${paddingLeft}" y1="${y}" x2="${width - paddingRight}" y2="${y}" stroke="${isZero ? '#cbd5e1' : 'rgba(226, 232, 240, 0.7)'}" stroke-dasharray="${isZero ? 'none' : '3,3'}" stroke-width="${isZero ? '1.5' : '1'}"/>
+          <text x="${paddingLeft - 8}" y="${y + 4}" fill="${isZero ? '#64748b' : '#94a3b8'}" font-size="10" font-family="var(--font-mono)" text-anchor="end">${label}</text>
+        `;
+      }).join('');
+    }
+
+    // Bars
+    const totalRange = hasDeficit ? (maxVal - minVal) : maxVal;
+    const barsSvg = savingsData.map((item, index) => {
+      const isBeforeCreation = !!item.isBeforeCreation;
+      const isFuture = !!item.isFuture && (Number(item.savings) === 0);
+      const savings = isBeforeCreation ? 0 : (Number(item.savings) || 0);
+      const income = isBeforeCreation ? 0 : (Number(item.income) || 0);
+      const expense = isBeforeCreation ? 0 : (Number(item.expense) || 0);
+      const savingsRate = isBeforeCreation ? 0 : (Number(item.savingsRate) || 0);
+      const isCurrent = item.monthIndex === currentMonth;
+      const isSurplus = savings >= 0;
+
+      const x = paddingLeft + (index * (plotWidth / savingsData.length)) + ((plotWidth / savingsData.length - barWidth) / 2);
+
+      let barY, barH;
+      if (!hasDeficit) {
+        barH = maxVal > 0 ? (savings / maxVal) * plotHeight : 0;
+        barY = paddingTop + (plotHeight - barH);
+      } else {
+        if (isSurplus) {
+          barH = totalRange > 0 ? (savings / totalRange) * plotHeight : 0;
+          barY = zeroY - barH;
+        } else {
+          barH = totalRange > 0 ? (Math.abs(savings) / totalRange) * plotHeight : 0;
+          barY = zeroY;
+        }
+      }
+
+      let fill;
+      if (isBeforeCreation) {
+        fill = '#e2e8f0';
+      } else if (savings === 0 && expense === 0 && income === 0) {
+        fill = '#e2e8f0';
+      } else if (isCurrent) {
+        fill = isSurplus ? 'url(#primarySavingsGradient)' : 'url(#roseDeficitGradient)';
+      } else {
+        fill = isSurplus ? 'url(#defaultSavingsGradient)' : 'url(#roseDeficitGradient)';
+      }
+
+      const displayHeight = (Math.abs(savings) > 0 && !isBeforeCreation) ? Math.max(barH, 4) : 3;
+      const displayY = (Math.abs(savings) > 0 && !isBeforeCreation) ? barY : (zeroY - 3);
+
+      return `
+        <g class="chart-savings-bar-group"
+           data-month="${item.month}"
+           data-year="${item.year || ''}"
+           data-savings="${savings}"
+           data-income="${income}"
+           data-expense="${expense}"
+           data-rate="${savingsRate}"
+           data-status="${isBeforeCreation ? 'before' : (isFuture ? 'future' : 'active')}">
+          <rect x="${x - 6}" y="${paddingTop}" width="${barWidth + 12}" height="${plotHeight}" fill="transparent" style="cursor: pointer;"/>
+
+          <rect
+            class="chart-bar-rect ${isCurrent ? 'current-month-bar' : ''}"
+            x="${x}"
+            y="${displayY}"
+            width="${barWidth}"
+            height="${displayHeight}"
+            rx="4"
+            ry="4"
+            fill="${fill}"
+            ${isBeforeCreation ? 'opacity="0.5"' : ''}
+          />
+
+          <text
+            x="${x + barWidth / 2}"
+            y="${height - 14}"
+            fill="${isCurrent ? '#059669' : (isBeforeCreation ? '#94a3b8' : '#64748b')}"
+            font-size="11"
+            font-weight="${isCurrent ? '700' : '500'}"
+            font-family="var(--font-sans)"
+            text-anchor="middle"
+            ${isBeforeCreation ? 'opacity="0.6"' : ''}
+          >
+            ${item.month}
+          </text>
+
+          ${isCurrent ? `
+            <circle cx="${x + barWidth / 2}" cy="${height - 5}" r="2.5" fill="#059669"/>
+          ` : ''}
+        </g>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="chart-wrapper">
+        <svg viewBox="0 0 ${width} ${height}" class="interactive-chart-svg" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="primarySavingsGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#047857"/>
+            </linearGradient>
+            <linearGradient id="defaultSavingsGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6ee7b7"/>
+              <stop offset="100%" stop-color="#10b981"/>
+            </linearGradient>
+            <linearGradient id="roseDeficitGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f43f5e"/>
+              <stop offset="100%" stop-color="#be123c"/>
+            </linearGradient>
+          </defs>
+
+          ${gridSvg}
+          ${barsSvg}
+        </svg>
+
+        <div class="chart-tooltip" id="savings-chart-tooltip" style="opacity: 0; pointer-events: none;"></div>
+      </div>
+    `;
+
+    this.bindSavingsBarTooltips(container);
+  },
+
+  bindSavingsBarTooltips(container) {
+    const tooltip = container.querySelector('#savings-chart-tooltip');
+    const barGroups = container.querySelectorAll('.chart-savings-bar-group');
+
+    barGroups.forEach(group => {
+      const showTooltip = (e) => {
+        const status = group.getAttribute('data-status');
+        const month = group.getAttribute('data-month');
+        const year = group.getAttribute('data-year');
+        const savings = parseFloat(group.getAttribute('data-savings')) || 0;
+        const income = parseFloat(group.getAttribute('data-income')) || 0;
+        const expense = parseFloat(group.getAttribute('data-expense')) || 0;
+        const rate = group.getAttribute('data-rate');
+        const isSurplus = savings >= 0;
+
+        if (tooltip) {
+          if (status === 'before') {
+            const creationLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : 'signup month';
+            tooltip.innerHTML = `
+              <strong>${month} ${year ? year : ''}</strong>
+              <div class="tooltip-amount" style="color: #94a3b8; font-size: 0.85rem; font-weight: 600; margin: 0.2rem 0;">No Records Prior to Signup</div>
+              <div class="tooltip-count" style="color: #64748b; font-size: 0.72rem;">Account created in ${creationLabel}</div>
+            `;
+          } else if (status === 'future') {
+            tooltip.innerHTML = `
+              <strong>${month} ${year ? year : ''}</strong>
+              <div class="tooltip-amount" style="color: #94a3b8; font-size: 0.85rem; font-weight: 600; margin: 0.2rem 0;">Upcoming Month</div>
+              <div class="tooltip-count" style="color: #64748b; font-size: 0.72rem;">No expenses or plan recorded yet</div>
+            `;
+          } else {
+            tooltip.innerHTML = `
+              <strong>${month} ${year ? year : ''}</strong>
+              <div class="tooltip-amount" style="color: ${isSurplus ? '#34d399' : '#f87171'};">
+                ${isSurplus ? '+' : '-'} ${window.AppUtils.formatCurrency(Math.abs(savings))}
+              </div>
+              <div class="tooltip-count">Inflow: ${window.AppUtils.formatCurrency(income)} • Spent: ${window.AppUtils.formatCurrency(expense)}</div>
+              <div class="tooltip-rate" style="font-size: 0.72rem; color: #a7f3d0; margin-top: 0.2rem; font-weight: 600;">
+                ${rate}% Net Savings Rate
+              </div>
+            `;
+          }
+          tooltip.style.opacity = '1';
+
+          const rect = group.getBoundingClientRect();
+          const containerRect = container.getBoundingClientRect();
+          const left = rect.left - containerRect.left + rect.width / 2;
+          const top = rect.top - containerRect.top - 10;
+
+          tooltip.style.left = `${left}px`;
+          tooltip.style.top = `${top}px`;
+        }
+      };
+
+      const hideTooltip = () => {
+        if (tooltip) tooltip.style.opacity = '0';
+      };
+
+      group.addEventListener('mouseenter', showTooltip);
+      group.addEventListener('mouseleave', hideTooltip);
+      group.addEventListener('touchstart', (e) => {
+        showTooltip(e);
+        e.stopPropagation();
+      }, { passive: true });
+    });
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('touchstart', () => {
+        if (tooltip) tooltip.style.opacity = '0';
+      }, { passive: true });
+    }
+  },
+
+  /**
+   * Render Multi-Year Savings Bar Chart
+   * @param {HTMLElement} container
+   * @param {Array} yearlyData [{ year, income, expense, savings, savingsRate }]
+   * @param {number} selectedYear
+   */
+  renderYearlySavingsBarChart(container, yearlyData = [], selectedYear = new Date().getFullYear()) {
+    if (!container) return;
+
+    if (!Array.isArray(yearlyData) || yearlyData.length === 0) {
+      container.innerHTML = `
+        <div class="chart-empty-state" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 190px; color: var(--text-muted); text-align: center;">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="margin-bottom: 0.5rem; opacity: 0.6;">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          </svg>
+          <p style="font-size: 0.9rem; font-weight: 500;">No multi-year savings records found</p>
+          <small style="font-size: 0.8rem; opacity: 0.8;">Records will populate as multiple years are tracked</small>
+        </div>
+      `;
+      return;
+    }
+
+    const sorted = [...yearlyData].sort((a, b) => a.year - b.year);
+    const rawValues = sorted.map(y => Number(y.savings) || 0);
+    const minVal = Math.min(...rawValues, 0);
+    const maxVal = Math.max(...rawValues, 10000);
+    const hasDeficit = minVal < 0;
+
+    const width = 640;
+    const height = 240;
+    const paddingLeft = 58;
+    const paddingRight = 20;
+    const paddingTop = 25;
+    const paddingBottom = 40;
+
+    const plotWidth = width - paddingLeft - paddingRight;
+    const plotHeight = height - paddingTop - paddingBottom;
+    const barWidth = Math.min(plotWidth / sorted.length - 24, 60);
+
+    let gridSvg = '';
+    let zeroY = paddingTop + plotHeight;
+
+    if (!hasDeficit) {
+      const gridLines = [0, 0.25, 0.5, 0.75, 1];
+      gridSvg = gridLines.map(ratio => {
+        const y = paddingTop + plotHeight * (1 - ratio);
+        const val = Math.round(maxVal * ratio);
+        const label = val >= 1000 ? `₹${(val / 1000).toFixed(0)}k` : `₹${val}`;
+        return `
+          <line x1="${paddingLeft}" y1="${y}" x2="${width - paddingRight}" y2="${y}" stroke="rgba(226, 232, 240, 0.7)" stroke-dasharray="${ratio === 0 ? 'none' : '3,3'}" stroke-width="1"/>
+          <text x="${paddingLeft - 8}" y="${y + 4}" fill="#94a3b8" font-size="10" font-family="var(--font-mono)" text-anchor="end">${label}</text>
+        `;
+      }).join('');
+      zeroY = paddingTop + plotHeight;
+    } else {
+      const totalRange = maxVal - minVal;
+      zeroY = paddingTop + plotHeight * (maxVal / totalRange);
+      const intervals = [minVal, minVal / 2, 0, maxVal / 2, maxVal];
+      gridSvg = intervals.map(val => {
+        const y = paddingTop + plotHeight * ((maxVal - val) / totalRange);
+        const isZero = Math.abs(val) < 1;
+        const prefix = val < 0 ? '-₹' : '₹';
+        const absVal = Math.abs(Math.round(val));
+        const label = absVal >= 1000 ? `${prefix}${(absVal / 1000).toFixed(0)}k` : `${prefix}${absVal}`;
+        return `
+          <line x1="${paddingLeft}" y1="${y}" x2="${width - paddingRight}" y2="${y}" stroke="${isZero ? '#cbd5e1' : 'rgba(226, 232, 240, 0.7)'}" stroke-dasharray="${isZero ? 'none' : '3,3'}" stroke-width="${isZero ? '1.5' : '1'}"/>
+          <text x="${paddingLeft - 8}" y="${y + 4}" fill="${isZero ? '#64748b' : '#94a3b8'}" font-size="10" font-family="var(--font-mono)" text-anchor="end">${label}</text>
+        `;
+      }).join('');
+    }
+
+    const totalRange = hasDeficit ? (maxVal - minVal) : maxVal;
+    const barsSvg = sorted.map((item, index) => {
+      const savings = Number(item.savings) || 0;
+      const income = Number(item.income) || 0;
+      const expense = Number(item.expense) || 0;
+      const savingsRate = Number(item.savingsRate) || 0;
+      const isSelected = item.year === selectedYear;
+      const isSurplus = savings >= 0;
+
+      const x = paddingLeft + (index * (plotWidth / sorted.length)) + ((plotWidth / sorted.length - barWidth) / 2);
+
+      let barY, barH;
+      if (!hasDeficit) {
+        barH = maxVal > 0 ? (savings / maxVal) * plotHeight : 0;
+        barY = paddingTop + (plotHeight - barH);
+      } else {
+        if (isSurplus) {
+          barH = totalRange > 0 ? (savings / totalRange) * plotHeight : 0;
+          barY = zeroY - barH;
+        } else {
+          barH = totalRange > 0 ? (Math.abs(savings) / totalRange) * plotHeight : 0;
+          barY = zeroY;
+        }
+      }
+
+      let fill;
+      if (isSelected) {
+        fill = isSurplus ? 'url(#primaryYearSavingsGradient)' : 'url(#roseDeficitGradient)';
+      } else {
+        fill = isSurplus ? 'url(#emeraldYearGradient)' : 'url(#roseDeficitGradient)';
+      }
+
+      const displayHeight = Math.abs(savings) > 0 ? Math.max(barH, 4) : 3;
+      const displayY = Math.abs(savings) > 0 ? barY : (zeroY - 3);
+
+      return `
+        <g class="chart-savings-bar-group"
+           data-month="Year ${item.year}"
+           data-year=""
+           data-savings="${savings}"
+           data-income="${income}"
+           data-expense="${expense}"
+           data-rate="${savingsRate}">
+          <rect x="${x - 10}" y="${paddingTop}" width="${barWidth + 20}" height="${plotHeight}" fill="transparent" style="cursor: pointer;"/>
+
+          <rect
+            class="chart-bar-rect ${isSelected ? 'current-month-bar' : ''}"
+            x="${x}"
+            y="${displayY}"
+            width="${barWidth}"
+            height="${displayHeight}"
+            rx="6"
+            ry="6"
+            fill="${fill}"
+          />
+
+          <text
+            x="${x + barWidth / 2}"
+            y="${height - 14}"
+            fill="${isSelected ? '#059669' : '#64748b'}"
+            font-size="12"
+            font-weight="${isSelected ? '700' : '600'}"
+            font-family="var(--font-mono)"
+            text-anchor="middle"
+          >
+            ${item.year}
+          </text>
+
+          ${isSelected ? `
+            <circle cx="${x + barWidth / 2}" cy="${height - 5}" r="2.5" fill="#059669"/>
+          ` : ''}
+        </g>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="chart-wrapper">
+        <svg viewBox="0 0 ${width} ${height}" class="interactive-chart-svg" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="primaryYearSavingsGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#047857"/>
+            </linearGradient>
+            <linearGradient id="emeraldYearGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#34d399"/>
+              <stop offset="100%" stop-color="#059669"/>
+            </linearGradient>
+            <linearGradient id="roseDeficitGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f43f5e"/>
+              <stop offset="100%" stop-color="#be123c"/>
+            </linearGradient>
+          </defs>
+
+          ${gridSvg}
+          ${barsSvg}
+        </svg>
+
+        <div class="chart-tooltip" id="savings-chart-tooltip" style="opacity: 0; pointer-events: none;"></div>
+      </div>
+    `;
+
+    this.bindSavingsBarTooltips(container);
   }
 };

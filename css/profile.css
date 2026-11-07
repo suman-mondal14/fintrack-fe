@@ -375,6 +375,17 @@
   color: var(--primary-600);
 }
 
+.month-nav-btn:disabled,
+.month-nav-btn.disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  background-color: var(--bg-surface-subtle) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+}
+
 .profile-month-display {
   display: flex;
   flex-direction: column;
