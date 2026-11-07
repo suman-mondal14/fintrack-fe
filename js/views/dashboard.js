@@ -678,13 +678,15 @@ window.DashboardView = {
                   <div class="form-group">
                     <label class="form-label" for="expense-category">Category *</label>
                     <select id="expense-category" name="category" class="form-select">
-                      <option value="Pocket Money">Pocket Money & Dining</option>
-                      <option value="Wish Shopping">Wish Shopping (Amazon/Flipkart)</option>
-                      <option value="Bills & Utilities">Bills & Utilities</option>
-                      <option value="Groceries">Groceries & Staples</option>
-                      <option value="Transport">Transport & Fuel</option>
-                      <option value="Health">Health & Medical</option>
-                      <option value="Entertainment">Entertainment & OTT</option>
+                      <option value="Groceries">Groceries & Daily Essentials (Apna Mart, DMart, Blinkit)</option>
+                      <option value="Food & Dining">Food & Dining (Swiggy, Zomato, Cafe)</option>
+                      <option value="Entertainment">Entertainment & OTT (BookMyShow, Movies, Netflix)</option>
+                      <option value="Shopping">Shopping & Lifestyle (Amazon, Flipkart, Myntra)</option>
+                      <option value="Bills & Utilities">Bills & Utilities (Electricity, Wi-Fi, Recharge)</option>
+                      <option value="Transport">Transport & Fuel (Uber, Ola, Petrol, Metro)</option>
+                      <option value="Health">Health & Medical (Pharmacy, Clinic, Doctor)</option>
+                      <option value="Education">Education & Learning (Courses, Books, Tuition)</option>
+                      <option value="Personal">Personal / P2P Transfer (Friends, Family)</option>
                       <option value="Others">Others</option>
                     </select>
                   </div>
@@ -764,13 +766,15 @@ window.DashboardView = {
               <div class="filter-selects-wrap">
                 <select id="expense-category-filter" class="form-select filter-select">
                   <option value="all" ${this.filterCategory === 'all' ? 'selected' : ''}>All Categories</option>
-                  <option value="Pocket Money" ${this.filterCategory === 'Pocket Money' ? 'selected' : ''}>Pocket Money</option>
-                  <option value="Wish Shopping" ${this.filterCategory === 'Wish Shopping' ? 'selected' : ''}>Wish Shopping</option>
-                  <option value="Bills & Utilities" ${this.filterCategory === 'Bills & Utilities' ? 'selected' : ''}>Bills</option>
                   <option value="Groceries" ${this.filterCategory === 'Groceries' ? 'selected' : ''}>Groceries</option>
+                  <option value="Food & Dining" ${this.filterCategory === 'Food & Dining' ? 'selected' : ''}>Food & Dining</option>
+                  <option value="Entertainment" ${this.filterCategory === 'Entertainment' ? 'selected' : ''}>Entertainment</option>
+                  <option value="Shopping" ${this.filterCategory === 'Shopping' ? 'selected' : ''}>Shopping</option>
+                  <option value="Bills & Utilities" ${this.filterCategory === 'Bills & Utilities' ? 'selected' : ''}>Bills & Utilities</option>
                   <option value="Transport" ${this.filterCategory === 'Transport' ? 'selected' : ''}>Transport</option>
                   <option value="Health" ${this.filterCategory === 'Health' ? 'selected' : ''}>Health</option>
-                  <option value="Entertainment" ${this.filterCategory === 'Entertainment' ? 'selected' : ''}>Entertainment</option>
+                  <option value="Education" ${this.filterCategory === 'Education' ? 'selected' : ''}>Education</option>
+                  <option value="Personal" ${this.filterCategory === 'Personal' ? 'selected' : ''}>Personal</option>
                   <option value="Others" ${this.filterCategory === 'Others' ? 'selected' : ''}>Others</option>
                 </select>
 

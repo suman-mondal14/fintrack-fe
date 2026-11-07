@@ -32,6 +32,8 @@ window.AppCharts = {
       'dining': '#10b981',
       'groceries & food': '#06b6d4',
       'groceries': '#06b6d4',
+      'grocery': '#06b6d4',
+      'apna mart': '#06b6d4',
       'health & medical': '#f43f5e',
       'healthcare': '#f43f5e',
       'health': '#f43f5e',

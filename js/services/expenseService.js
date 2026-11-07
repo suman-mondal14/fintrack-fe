@@ -126,6 +126,22 @@ window.ExpenseService = {
     }
 
     return await window.ApiClient.get(`/expenses/${id}`);
+  },
+
+  /**
+   * Fetch standardized expense categories from backend
+   * @returns {Promise<Array>}
+   */
+  async getCategories() {
+    try {
+      const response = await window.ApiClient.get('/expenses/categories');
+      if (response && response.success && Array.isArray(response.categories)) {
+        return response.categories;
+      }
+    } catch (e) {
+      console.warn('Could not fetch categories from server, using local config:', e);
+    }
+    return window.AppConfig?.EXPENSE_CATEGORIES || [];
   }
 };
 

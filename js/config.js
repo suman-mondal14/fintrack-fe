@@ -15,20 +15,119 @@ window.AppConfig = {
     AUTH_USER: 'fintrack_auth_user_v1'
   },
 
+  // Standardized 10 Canonical Expense Categories (Unified with backend categories.js)
+  EXPENSE_CATEGORIES: [
+    {
+      id: 'Groceries',
+      label: 'Groceries & Daily Essentials',
+      description: 'Supermarkets, kirana, daily essentials (Apna Mart, DMart, Blinkit, Zepto, BigBasket)',
+      color: '#06b6d4',
+      badgeClass: 'badge-cyan',
+      icon: 'shopping-cart'
+    },
+    {
+      id: 'Food & Dining',
+      label: 'Food & Dining',
+      description: 'Restaurants, food delivery, cafes, bakeries (Swiggy, Zomato, Starbucks, Domino\'s)',
+      color: '#10b981',
+      badgeClass: 'badge-success',
+      icon: 'utensils'
+    },
+    {
+      id: 'Entertainment',
+      label: 'Entertainment & OTT',
+      description: 'Movies, tickets, streaming, gaming (BookMyShow, PVR, Netflix, Spotify)',
+      color: '#8b5cf6',
+      badgeClass: 'badge-purple',
+      icon: 'film'
+    },
+    {
+      id: 'Shopping',
+      label: 'Shopping & Lifestyle',
+      description: 'E-commerce, apparel, electronics (Amazon, Flipkart, Myntra, Meesho, Ajio)',
+      color: '#f59e0b',
+      badgeClass: 'badge-warning',
+      icon: 'shopping-bag'
+    },
+    {
+      id: 'Bills & Utilities',
+      label: 'Bills & Utilities',
+      description: 'Electricity, water, gas, Wi-Fi, recharge (Jio, Airtel, BESCOM, Adani)',
+      color: '#6366f1',
+      badgeClass: 'badge-primary',
+      icon: 'zap'
+    },
+    {
+      id: 'Transport',
+      label: 'Transport & Fuel',
+      description: 'Cab, auto, fuel, transit, tickets (Uber, Ola, Rapido, Petrol, Metro, IRCTC)',
+      color: '#0ea5e9',
+      badgeClass: 'badge-sky',
+      icon: 'car'
+    },
+    {
+      id: 'Health',
+      label: 'Health & Medical',
+      description: 'Medicines, clinics, hospitals, diagnostics (Apollo, Netmeds, 1mg, PharmEasy)',
+      color: '#f43f5e',
+      badgeClass: 'badge-danger',
+      icon: 'heart-pulse'
+    },
+    {
+      id: 'Education',
+      label: 'Education & Learning',
+      description: 'Tuition, school, college, courses, books (Udemy, Coursera, Coaching, Exam fees)',
+      color: '#3b82f6',
+      badgeClass: 'badge-primary',
+      icon: 'book-open'
+    },
+    {
+      id: 'Personal',
+      label: 'Personal / P2P Transfer',
+      description: 'Direct P2P transfers to individual persons, friends, or family',
+      color: '#ec4899',
+      badgeClass: 'badge-purple',
+      icon: 'user'
+    },
+    {
+      id: 'Others',
+      label: 'Others',
+      description: 'Miscellaneous or uncategorized transactions',
+      color: '#64748b',
+      badgeClass: 'badge-secondary',
+      icon: 'more-horizontal'
+    }
+  ],
+
+  // Category Dictionary for fast O(1) lookups & backward compatibility
   CATEGORIES: {
-    'Pocket Money': {
-      id: 'Pocket Money',
-      name: 'Pocket Money & Dining',
+    'Groceries': {
+      id: 'Groceries',
+      name: 'Groceries & Daily Essentials',
+      badgeClass: 'badge-cyan',
+      color: '#06b6d4',
+      description: 'Supermarket, vegetables, daily essentials (Apna Mart, DMart, Blinkit)'
+    },
+    'Food & Dining': {
+      id: 'Food & Dining',
+      name: 'Food & Dining',
       badgeClass: 'badge-success',
       color: '#10b981',
-      description: 'Daily cash, cafe, outings, snacks & treats'
+      description: 'Restaurants, food delivery, cafes, bakeries (Swiggy, Zomato)'
     },
-    'Wish Shopping': {
-      id: 'Wish Shopping',
-      name: 'Wish Shopping (Flipkart/Amazon)',
+    'Entertainment': {
+      id: 'Entertainment',
+      name: 'Entertainment & OTT',
+      badgeClass: 'badge-purple',
+      color: '#8b5cf6',
+      description: 'Movies, tickets, streaming subs, games (BookMyShow, PVR, Netflix)'
+    },
+    'Shopping': {
+      id: 'Shopping',
+      name: 'Shopping & Lifestyle',
       badgeClass: 'badge-warning',
       color: '#f59e0b',
-      description: 'Online shopping, gadgets, fashion wishlist'
+      description: 'E-commerce, apparel, electronics (Amazon, Flipkart, Myntra)'
     },
     'Bills & Utilities': {
       id: 'Bills & Utilities',
@@ -37,33 +136,33 @@ window.AppConfig = {
       color: '#6366f1',
       description: 'Electricity, Wi-Fi, phone recharges, maintenance'
     },
-    'Groceries': {
-      id: 'Groceries',
-      name: 'Groceries & Staples',
-      badgeClass: 'badge-cyan',
-      color: '#06b6d4',
-      description: 'Supermarket, vegetables, daily essentials'
+    'Transport': {
+      id: 'Transport',
+      name: 'Transport & Fuel',
+      badgeClass: 'badge-sky',
+      color: '#0ea5e9',
+      description: 'Fuel, cab, metro, transit fares (Uber, Ola, Petrol)'
     },
     'Health': {
       id: 'Health',
       name: 'Health & Medical',
       badgeClass: 'badge-danger',
       color: '#f43f5e',
-      description: 'Medicines, consultations, wellness'
+      description: 'Medicines, consultations, wellness (Apollo, 1mg, Clinic)'
     },
-    'Transport': {
-      id: 'Transport',
-      name: 'Transport & Fuel',
-      badgeClass: 'badge-sky',
-      color: '#0ea5e9',
-      description: 'Fuel, cab, metro, transit fares'
+    'Education': {
+      id: 'Education',
+      name: 'Education & Learning',
+      badgeClass: 'badge-primary',
+      color: '#3b82f6',
+      description: 'Tuition, courses, books, learning materials'
     },
-    'Entertainment': {
-      id: 'Entertainment',
-      name: 'Entertainment & OTT',
+    'Personal': {
+      id: 'Personal',
+      name: 'Personal / P2P Transfer',
       badgeClass: 'badge-purple',
-      color: '#8b5cf6',
-      description: 'Movies, streaming subs, games'
+      color: '#ec4899',
+      description: 'Transfers to friends, family, personal contacts'
     },
     'Others': {
       id: 'Others',
@@ -71,6 +170,21 @@ window.AppConfig = {
       badgeClass: 'badge-secondary',
       color: '#64748b',
       description: 'Miscellaneous spending'
+    },
+    // Backward Compatibility aliases for legacy records
+    'Pocket Money': {
+      id: 'Food & Dining',
+      name: 'Pocket Money & Dining',
+      badgeClass: 'badge-success',
+      color: '#10b981',
+      description: 'Daily cash, cafe, outings, snacks & treats'
+    },
+    'Wish Shopping': {
+      id: 'Shopping',
+      name: 'Wish Shopping',
+      badgeClass: 'badge-warning',
+      color: '#f59e0b',
+      description: 'Online shopping, gadgets, fashion wishlist'
     }
   },
 
