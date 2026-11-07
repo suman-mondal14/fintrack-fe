@@ -99,28 +99,51 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1rem;
+  padding: 0.65rem 0.95rem;
   border-radius: var(--radius-md);
-  font-weight: 600;
-  font-size: 0.9rem;
+  margin-top: 0.85rem;
+  font-size: 0.875rem;
+  transition: var(--transition-fast);
+}
+
+.plan-total-bar .total-bar-label {
+  font-size: 0.815rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.plan-total-bar .total-bar-value {
+  font-size: 0.925rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .plan-total-bar.danger {
-  background-color: var(--rose-50);
-  border: 1px dashed rgba(244, 63, 94, 0.4);
+  background-color: rgba(244, 63, 94, 0.05);
+  border: 1px solid rgba(244, 63, 94, 0.18);
+  color: var(--rose-700);
+}
+.plan-total-bar.danger .total-bar-value {
   color: var(--rose-700);
 }
 
 .plan-total-bar.primary {
-  background-color: var(--primary-50);
-  border: 1px dashed rgba(99, 102, 241, 0.4);
+  background-color: rgba(99, 102, 241, 0.05);
+  border: 1px solid rgba(99, 102, 241, 0.18);
+  color: var(--primary-700);
+}
+.plan-total-bar.primary .total-bar-value {
   color: var(--primary-700);
 }
 
 .plan-total-bar.warning {
-  background-color: var(--amber-50);
-  border: 1px dashed rgba(245, 158, 11, 0.4);
-  color: var(--amber-700);
+  background-color: rgba(245, 158, 11, 0.06);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  color: #92400e;
+}
+.plan-total-bar.warning .total-bar-value {
+  color: #92400e;
 }
 
 .plan-section-header {

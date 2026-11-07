@@ -69,7 +69,11 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.4rem 1rem;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.04) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.08) 0%,
+    rgba(139, 92, 246, 0.04) 100%
+  );
   border: 1px solid var(--primary-200);
   border-radius: var(--radius-full);
 }
@@ -103,7 +107,9 @@
   flex-direction: column;
   justify-content: space-between;
   min-width: 0;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .metric-tile:hover {
@@ -138,11 +144,26 @@
   flex-shrink: 0;
 }
 
-.metric-icon-bubble.income { background-color: var(--emerald-50); color: var(--emerald-600); }
-.metric-icon-bubble.expense { background-color: var(--rose-50); color: var(--rose-600); }
-.metric-icon-bubble.savings { background-color: var(--primary-50); color: var(--primary-600); }
-.metric-icon-bubble.rate { background-color: var(--amber-50); color: var(--amber-600); }
-.metric-icon-bubble.investments { background-color: var(--purple-50); color: var(--purple-600); }
+.metric-icon-bubble.income {
+  background-color: var(--emerald-50);
+  color: var(--emerald-600);
+}
+.metric-icon-bubble.expense {
+  background-color: var(--rose-50);
+  color: var(--rose-600);
+}
+.metric-icon-bubble.savings {
+  background-color: var(--primary-50);
+  color: var(--primary-600);
+}
+.metric-icon-bubble.rate {
+  background-color: var(--amber-50);
+  color: var(--amber-600);
+}
+.metric-icon-bubble.investments {
+  background-color: var(--purple-50);
+  color: var(--purple-600);
+}
 
 .metric-tile-value {
   font-size: 1.45rem;
@@ -193,9 +214,15 @@
   transition: width 0.4s ease;
 }
 
-.ratio-segment.expense-seg { background: linear-gradient(90deg, #f87171, #f43f5e); }
-.ratio-segment.inv-seg { background: linear-gradient(90deg, #a78bfa, #8b5cf6); }
-.ratio-segment.savings-seg { background: linear-gradient(90deg, #34d399, #10b981); }
+.ratio-segment.expense-seg {
+  background: linear-gradient(90deg, #f87171, #f43f5e);
+}
+.ratio-segment.inv-seg {
+  background: linear-gradient(90deg, #a78bfa, #8b5cf6);
+}
+.ratio-segment.savings-seg {
+  background: linear-gradient(90deg, #34d399, #10b981);
+}
 
 .ratio-legend {
   display: flex;
@@ -310,7 +337,10 @@
 }
 
 .chart-bar-rect {
-  transition: transform 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease,
+    opacity 0.2s ease;
   transform-origin: bottom center;
 }
 
@@ -339,11 +369,14 @@
   white-space: nowrap;
   box-shadow: var(--shadow-lg);
   z-index: 20;
-  transition: opacity 0.15s ease, left 0.15s ease, top 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    left 0.15s ease,
+    top 0.15s ease;
 }
 
 .chart-tooltip::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: -4px;
   left: 50%;
@@ -600,12 +633,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.08) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.12) 0%,
+    rgba(5, 150, 105, 0.08) 100%
+  );
   border: 1.5px solid var(--emerald-400, #34d399);
   border-radius: var(--radius-lg);
   padding: 0.75rem 1rem;
   margin-bottom: 0.85rem;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
   animation: slideDown 0.3s ease;
 }
 
@@ -674,7 +713,11 @@
 .screenshot-dropzone {
   border: 2px dashed var(--border-strong);
   border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.02) 0%, rgba(139, 92, 246, 0.03) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.02) 0%,
+    rgba(139, 92, 246, 0.03) 100%
+  );
   padding: 1.25rem 1rem;
   text-align: center;
   transition: var(--transition-normal);
@@ -706,7 +749,11 @@
   width: 52px;
   height: 52px;
   border-radius: var(--radius-full);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(139, 92, 246, 0.08) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.12) 0%,
+    rgba(139, 92, 246, 0.08) 100%
+  );
   color: var(--primary-600);
   display: flex;
   align-items: center;
@@ -1279,7 +1326,11 @@
 
 /* Empty Plan Onboarding Callout */
 .plan-onboarding-callout {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.04) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.08) 0%,
+    rgba(139, 92, 246, 0.04) 100%
+  );
   border: 1.5px dashed var(--primary-300);
   border-radius: var(--radius-xl);
   padding: 1.25rem 1.5rem;
@@ -1356,7 +1407,7 @@
 
 .allocation-card-title-group {
   display: flex;
-  align-items: center;
+  align-items: start;
   gap: 0.85rem;
   min-width: 0;
 }
@@ -1365,7 +1416,11 @@
   width: 44px;
   height: 44px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(16, 185, 129, 0.12) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.12) 0%,
+    rgba(16, 185, 129, 0.12) 100%
+  );
   color: var(--primary-600);
   display: flex;
   align-items: center;
@@ -1394,7 +1449,10 @@
   flex-direction: column;
   justify-content: space-between;
   min-width: 0;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .allocation-bucket-item:hover {

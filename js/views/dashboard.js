@@ -209,7 +209,10 @@ window.DashboardView = {
     const plannedPocket = Number(plan?.pocketMoneyAllocation) || 0;
     const plannedEmis = (plan?.emis || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const plannedInvestments = (plan?.investments || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
-    const plannedWishes = (plan?.wishExpenses || []).reduce((s, w) => s + (Number(w.estimatedAmount) || 0), 0);
+    const wishList = plan?.wishExpenses || [];
+    const plannedWishes = wishList.reduce((s, w) => s + (Number(w.estimatedAmount) || 0), 0);
+    const wishCount = wishList.length;
+    const wishTitles = wishList.map(w => (w.title || '').toLowerCase().trim()).filter(Boolean);
 
     // Real-time spent breakdown from expenses collection
     const pocketSpent = (this.expensesList || []).reduce((sum, exp) => {
@@ -229,10 +232,33 @@ window.DashboardView = {
       return sum;
     }, 0);
 
+    // Wish shopping and goals spent tracking
+    const wishSpent = (this.expensesList || []).reduce((sum, exp) => {
+      const cat = (exp.category || '').toLowerCase();
+      const notes = (exp.notes || '').toLowerCase();
+      const title = (exp.title || '').toLowerCase();
+
+      const isWishCategory = cat.includes('wish') || cat.includes('shopping');
+      const isTitleMatch = wishTitles.some(wt => wt.length >= 2 && (title.includes(wt) || notes.includes(wt)));
+      const hasWishKeyword = notes.includes('wish') || title.includes('wish');
+
+      if (isWishCategory || isTitleMatch || hasWishKeyword) {
+        return sum + (Number(exp.amount) || 0);
+      }
+      return sum;
+    }, 0);
+
     const isPocketOver = plannedPocket > 0 && pocketSpent > plannedPocket;
     const pocketPercent = plannedPocket > 0 ? Math.min(Math.round((pocketSpent / plannedPocket) * 100), 100) : 0;
     const remainingPocket = Math.max(0, plannedPocket - pocketSpent);
     const emiPercent = plannedEmis > 0 ? Math.min(Math.round((emiSpent / plannedEmis) * 100), 100) : (plannedEmis > 0 ? 0 : 100);
+
+    // Combined Pocket Money & Wish Expenses (Single Flexible Spending Pool)
+    const plannedFlexible = plannedPocket + plannedWishes;
+    const flexibleSpent = pocketSpent + wishSpent;
+    const isFlexibleOver = plannedFlexible > 0 && flexibleSpent > plannedFlexible;
+    const flexiblePercent = plannedFlexible > 0 ? Math.min(Math.round((flexibleSpent / plannedFlexible) * 100), 100) : (flexibleSpent > 0 ? 100 : 0);
+    const remainingFlexible = Math.max(0, plannedFlexible - flexibleSpent);
 
     // Calculate allocation percentage ratios
     const expensePercent = totalIncome > 0 ? Math.min(Math.round((totalExpenses / totalIncome) * 100), 100) : 0;
@@ -421,22 +447,22 @@ window.DashboardView = {
 
           <!-- Allocation Buckets 4-Tile Grid -->
           <div class="allocation-buckets-grid">
-            <!-- Bucket 1: Pocket Money Allowance -->
+            <!-- Bucket 1: Pocket Money & Wish Expenses (Combined Flexible Spending Allowance) -->
             <div class="allocation-bucket-item">
               <div class="bucket-top">
                 <div class="bucket-label-wrap">
-                  <span class="bucket-dot" style="background-color: ${isPocketOver ? '#f43f5e' : (pocketPercent > 70 ? '#f59e0b' : '#10b981')};"></span>
-                  <span class="bucket-name">Pocket Money Allowance</span>
+                  <span class="bucket-dot" style="background-color: ${isFlexibleOver ? '#f43f5e' : (flexiblePercent > 70 ? '#f59e0b' : '#10b981')};"></span>
+                  <span class="bucket-name">Pocket Money & Wish Expenses</span>
                 </div>
-                <span class="bucket-percent font-mono ${isPocketOver ? 'text-danger font-bold' : ''}">${pocketPercent}% spent</span>
+                <span class="bucket-percent font-mono ${isFlexibleOver ? 'text-danger font-bold' : ''}">${flexiblePercent}% spent</span>
               </div>
               <div class="bucket-progress-bar">
-                <div class="bucket-progress-fill" style="width: ${pocketPercent}%; background: ${isPocketOver ? '#f43f5e' : (pocketPercent > 70 ? '#f59e0b' : '#10b981')};"></div>
+                <div class="bucket-progress-fill" style="width: ${flexiblePercent}%; background: ${isFlexibleOver ? '#f43f5e' : (flexiblePercent > 70 ? '#f59e0b' : '#10b981')};"></div>
               </div>
               <div class="bucket-figures">
-                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(pocketSpent)} <small>/ ${window.AppUtils.formatCurrency(plannedPocket)}</small></span>
-                <span class="figure-hint ${isPocketOver ? 'text-danger font-semibold' : 'text-success'}">
-                  ${isPocketOver ? `Over by ${window.AppUtils.formatCurrency(pocketSpent - plannedPocket)}` : `${window.AppUtils.formatCurrency(remainingPocket)} remaining`}
+                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(flexibleSpent)} <small>/ ${window.AppUtils.formatCurrency(plannedFlexible)}</small></span>
+                <span class="figure-hint ${isFlexibleOver ? 'text-danger font-semibold' : 'text-success'}">
+                  ${isFlexibleOver ? `Over by ${window.AppUtils.formatCurrency(flexibleSpent - plannedFlexible)}` : `${window.AppUtils.formatCurrency(remainingFlexible)} remaining`}
                 </span>
               </div>
             </div>
@@ -781,6 +807,7 @@ window.DashboardView = {
                       <option value="Groceries">Groceries & Daily Essentials (Apna Mart, DMart, Blinkit)</option>
                       <option value="Food & Dining">Food & Dining (Swiggy, Zomato, Cafe)</option>
                       <option value="Entertainment">Entertainment & OTT (BookMyShow, Movies, Netflix)</option>
+                      <option value="Wish Shopping">Wishlist & Goal Purchase (Electronics, Gadgets, Wish Items)</option>
                       <option value="Shopping">Shopping & Lifestyle (Amazon, Flipkart, Myntra)</option>
                       <option value="Bills & Utilities">Bills & Utilities (Electricity, Wi-Fi, Recharge)</option>
                       <option value="Transport">Transport & Fuel (Uber, Ola, Petrol, Metro)</option>
@@ -869,6 +896,7 @@ window.DashboardView = {
                   <option value="Groceries" ${this.filterCategory === 'Groceries' ? 'selected' : ''}>Groceries</option>
                   <option value="Food & Dining" ${this.filterCategory === 'Food & Dining' ? 'selected' : ''}>Food & Dining</option>
                   <option value="Entertainment" ${this.filterCategory === 'Entertainment' ? 'selected' : ''}>Entertainment</option>
+                  <option value="Wish Shopping" ${this.filterCategory === 'Wish Shopping' ? 'selected' : ''}>Wishlist Purchases</option>
                   <option value="Shopping" ${this.filterCategory === 'Shopping' ? 'selected' : ''}>Shopping</option>
                   <option value="Bills & Utilities" ${this.filterCategory === 'Bills & Utilities' ? 'selected' : ''}>Bills & Utilities</option>
                   <option value="Transport" ${this.filterCategory === 'Transport' ? 'selected' : ''}>Transport</option>

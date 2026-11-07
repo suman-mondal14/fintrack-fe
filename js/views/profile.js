@@ -442,14 +442,14 @@ window.ProfileView = {
                   </div>
 
                   <div class="plan-total-bar danger">
-                    <span>Total Fixed EMIs:</span>
-                    <span id="emi-total-display" class="font-mono">${window.AppUtils.formatCurrency(totalEmis)}</span>
+                    <span class="total-bar-label">Total Fixed EMIs:</span>
+                    <span id="emi-total-display" class="total-bar-value font-mono">${window.AppUtils.formatCurrency(totalEmis)}</span>
                   </div>
                 </div>
               </div>
 
               <!-- SECTION C: POCKET MONEY & WISH EXPENSES (pocketMoneyAllocation & wishExpenses) -->
-              <div class="card" style="border-color: var(--primary-400); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.08);">
+              <div class="card">
                 <div class="card-header">
                   <div>
                     <h3 class="card-title text-primary">
@@ -507,8 +507,8 @@ window.ProfileView = {
                   </div>
 
                   <div class="plan-total-bar warning">
-                    <span>Total Estimated Wish Expenses:</span>
-                    <span id="wish-total-display" class="font-mono">${window.AppUtils.formatCurrency(totalWish)}</span>
+                    <span class="total-bar-label">Total (Pocket + Wish):</span>
+                    <span id="pocket-wish-total-display" class="total-bar-value font-mono">${window.AppUtils.formatCurrency(pocketMoney + totalWish)}</span>
                   </div>
                 </div>
               </div>
@@ -547,8 +547,8 @@ window.ProfileView = {
                 </div>
 
                 <div class="plan-total-bar primary">
-                  <span>Total Monthly Investments:</span>
-                  <span id="inv-total-display" class="font-mono">${window.AppUtils.formatCurrency(totalInvestments)}</span>
+                  <span class="total-bar-label">Total Monthly Investments:</span>
+                  <span id="inv-total-display" class="total-bar-value font-mono">${window.AppUtils.formatCurrency(totalInvestments)}</span>
                 </div>
               </div>
 
@@ -871,8 +871,10 @@ window.ProfileView = {
     const emiDisplay = document.getElementById('emi-total-display');
     if (emiDisplay) emiDisplay.textContent = window.AppUtils.formatCurrency(emisTotal);
 
-    const wishDisplay = document.getElementById('wish-total-display');
-    if (wishDisplay) wishDisplay.textContent = window.AppUtils.formatCurrency(wishTotal);
+    const pocketWishTotalDisplay = document.getElementById('pocket-wish-total-display');
+    if (pocketWishTotalDisplay) {
+      pocketWishTotalDisplay.textContent = window.AppUtils.formatCurrency(pocket + wishTotal);
+    }
 
     const invDisplay = document.getElementById('inv-total-display');
     if (invDisplay) invDisplay.textContent = window.AppUtils.formatCurrency(invTotal);
