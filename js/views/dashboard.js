@@ -126,10 +126,13 @@ window.DashboardView = {
           const monthNum = m.monthIndex;
           const isBeforeCreation = window.AuthService ? !window.AuthService.canNavigateToMonth(this.selectedYear, monthNum) : false;
           const isFuture = (this.selectedYear > currentYear) || (this.selectedYear === currentYear && monthNum > currentMonth);
+          const isCurrent = (this.selectedYear === currentYear && monthNum === currentMonth);
           const expense = Number(m.totalAmount) || 0;
+          const hasExpenses = expense > 0;
+          const hasPlan = this.hasMonthPlan && isCurrent;
 
-          // If before account creation or in future without activity, do not show phantom data
-          if (isBeforeCreation || (isFuture && expense === 0)) {
+          // If before account creation or month has no plan and no expenses and not current: zero out
+          if (isBeforeCreation || (!hasPlan && !hasExpenses && !isCurrent)) {
             return {
               monthIndex: monthNum,
               month: m.month,
@@ -160,12 +163,12 @@ window.DashboardView = {
         });
       }
 
-      // If multi-year mode is selected, load yearly expense & savings aggregates
-      if (this.trendsViewMode === 'yearly' && !this.yearlyTrendsData) {
+      // If multi-year mode is active, fetch fresh yearly expense & savings aggregates
+      if (this.trendsViewMode === 'yearly') {
         const yRes = await window.DashboardService.getExpensesByYear().catch(() => null);
         if (yRes?.success) this.yearlyTrendsData = yRes.data || [];
       }
-      if (this.savingsTrendsViewMode === 'yearly' && !this.yearlySavingsData) {
+      if (this.savingsTrendsViewMode === 'yearly') {
         const ysRes = await window.DashboardService.getSavingsByYear().catch(() => null);
         if (ysRes?.success) this.yearlySavingsData = ysRes.data || [];
       }
@@ -1247,8 +1250,7 @@ window.DashboardView = {
         if (mode && mode !== this.savingsTrendsViewMode) {
           this.savingsTrendsViewMode = mode;
 
-          if (mode === 'yearly' && !this.yearlySavingsData) {
-            window.Toast.show('Loading Multi-Year Savings...', 'Aggregating year-over-year savings...', 'info', 1000);
+          if (mode === 'yearly') {
             const ysRes = await window.DashboardService.getSavingsByYear().catch(() => null);
             if (ysRes?.success) this.yearlySavingsData = ysRes.data || [];
           }
