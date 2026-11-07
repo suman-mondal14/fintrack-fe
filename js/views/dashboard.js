@@ -22,6 +22,7 @@ window.DashboardView = {
   expensesList: [],
   isLoading: false,
   filterCategory: 'all',
+  filterType: 'all',
   filterPaymentMethod: 'all',
   searchQuery: '',
   selectedScreenshotFile: null,
@@ -74,6 +75,7 @@ window.DashboardView = {
         window.ExpenseService.getExpenses({
           limit: 50,
           category: this.filterCategory,
+          type: this.filterType,
           paymentMethod: this.filterPaymentMethod,
           search: this.searchQuery
         }),
@@ -217,44 +219,71 @@ window.DashboardView = {
     const wishCount = wishList.length;
     const wishTitles = wishList.map(w => (w.title || '').toLowerCase().trim()).filter(Boolean);
 
-    // Real-time spent breakdown from expenses collection
+    // Real-time spent breakdown by explicit type and smart category mapping
     const pocketSpent = (this.expensesList || []).reduce((sum, exp) => {
-      const cat = (exp.category || '').toLowerCase();
-      if (cat.includes('pocket') || cat.includes('dining') || cat.includes('food') || cat.includes('personal') || cat.includes('entertainment')) {
-        return sum + (Number(exp.amount) || 0);
+      if (exp.type === 'Pocket Money') return sum + (Number(exp.amount) || 0);
+      if (!exp.type) {
+        const cat = (exp.category || '').toLowerCase();
+        if (cat.includes('pocket') || cat.includes('dining') || cat.includes('food') || cat.includes('grocery') || cat.includes('transport') || cat.includes('personal') || cat.includes('bill') || cat.includes('health') || cat.includes('education')) {
+          return sum + (Number(exp.amount) || 0);
+        }
+      }
+      return sum;
+    }, 0);
+
+    const wishSpent = (this.expensesList || []).reduce((sum, exp) => {
+      if (exp.type === 'Wish') return sum + (Number(exp.amount) || 0);
+      if (!exp.type) {
+        const cat = (exp.category || '').toLowerCase();
+        const notes = (exp.notes || '').toLowerCase();
+        const title = (exp.title || '').toLowerCase();
+
+        const isWishCategory = cat.includes('wish') || cat.includes('shopping') || cat.includes('entertainment');
+        const isTitleMatch = wishTitles.some(wt => wt.length >= 2 && (title.includes(wt) || notes.includes(wt)));
+        const hasWishKeyword = notes.includes('wish') || title.includes('wish');
+
+        if (isWishCategory || isTitleMatch || hasWishKeyword) {
+          return sum + (Number(exp.amount) || 0);
+        }
       }
       return sum;
     }, 0);
 
     const emiSpent = (this.expensesList || []).reduce((sum, exp) => {
-      const cat = (exp.category || '').toLowerCase();
-      const notes = (exp.notes || '').toLowerCase();
-      if (exp.isAutoDebit || cat.includes('emi') || cat.includes('loan') || notes.includes('auto-debit') || notes.includes('mandate')) {
-        return sum + (Number(exp.amount) || 0);
+      if (exp.type === 'EMI') return sum + (Number(exp.amount) || 0);
+      if (!exp.type) {
+        const cat = (exp.category || '').toLowerCase();
+        const notes = (exp.notes || '').toLowerCase();
+        if (exp.isAutoDebit || cat.includes('emi') || cat.includes('loan') || notes.includes('auto-debit') || notes.includes('mandate')) {
+          return sum + (Number(exp.amount) || 0);
+        }
       }
       return sum;
     }, 0);
 
-    // Wish shopping and goals spent tracking
-    const wishSpent = (this.expensesList || []).reduce((sum, exp) => {
-      const cat = (exp.category || '').toLowerCase();
-      const notes = (exp.notes || '').toLowerCase();
-      const title = (exp.title || '').toLowerCase();
-
-      const isWishCategory = cat.includes('wish') || cat.includes('shopping');
-      const isTitleMatch = wishTitles.some(wt => wt.length >= 2 && (title.includes(wt) || notes.includes(wt)));
-      const hasWishKeyword = notes.includes('wish') || title.includes('wish');
-
-      if (isWishCategory || isTitleMatch || hasWishKeyword) {
-        return sum + (Number(exp.amount) || 0);
-      }
+    const investmentSpent = (this.expensesList || []).reduce((sum, exp) => {
+      if (exp.type === 'Investment') return sum + (Number(exp.amount) || 0);
       return sum;
     }, 0);
 
+    // Pocket Money progress & limits
     const isPocketOver = plannedPocket > 0 && pocketSpent > plannedPocket;
-    const pocketPercent = plannedPocket > 0 ? Math.min(Math.round((pocketSpent / plannedPocket) * 100), 100) : 0;
+    const pocketPercent = plannedPocket > 0 ? Math.min(Math.round((pocketSpent / plannedPocket) * 100), 100) : (pocketSpent > 0 ? 100 : 0);
     const remainingPocket = Math.max(0, plannedPocket - pocketSpent);
+
+    // Wish Expenses progress & limits
+    const isWishOver = plannedWishes > 0 && wishSpent > plannedWishes;
+    const wishPercent = plannedWishes > 0 ? Math.min(Math.round((wishSpent / plannedWishes) * 100), 100) : (wishSpent > 0 ? 100 : 0);
+    const remainingWish = Math.max(0, plannedWishes - wishSpent);
+
     const emiPercent = plannedEmis > 0 ? Math.min(Math.round((emiSpent / plannedEmis) * 100), 100) : (plannedEmis > 0 ? 0 : 100);
+
+    // Spending Ratios across types: Pocket Money vs Wish vs Fixed EMIs
+    const totalTrackedExpenses = pocketSpent + wishSpent + emiSpent + investmentSpent || totalExpenses;
+    const pocketRatio = totalTrackedExpenses > 0 ? Math.round((pocketSpent / totalTrackedExpenses) * 100) : 0;
+    const wishRatio = totalTrackedExpenses > 0 ? Math.round((wishSpent / totalTrackedExpenses) * 100) : 0;
+    const emiRatio = totalTrackedExpenses > 0 ? Math.round((emiSpent / totalTrackedExpenses) * 100) : 0;
+    const invRatio = totalTrackedExpenses > 0 ? Math.max(0, 100 - pocketRatio - wishRatio - emiRatio) : 0;
 
     // Combined Pocket Money & Wish Expenses (Single Flexible Spending Pool)
     const plannedFlexible = plannedPocket + plannedWishes;
@@ -448,29 +477,49 @@ window.DashboardView = {
             </div>
           </div>
 
-          <!-- Allocation Buckets 4-Tile Grid -->
+          <!-- Allocation Buckets 5-Tile Grid -->
           <div class="allocation-buckets-grid">
-            <!-- Bucket 1: Pocket Money & Wish Expenses (Combined Flexible Spending Allowance) -->
+            <!-- Bucket 1: Pocket Money Allowance -->
             <div class="allocation-bucket-item">
               <div class="bucket-top">
                 <div class="bucket-label-wrap">
-                  <span class="bucket-dot" style="background-color: ${isFlexibleOver ? '#f43f5e' : (flexiblePercent > 70 ? '#f59e0b' : '#10b981')};"></span>
-                  <span class="bucket-name">Pocket Money & Wish Expenses</span>
+                  <span class="bucket-dot" style="background-color: ${isPocketOver ? '#f43f5e' : (pocketPercent > 70 ? '#f59e0b' : '#10b981')};"></span>
+                  <span class="bucket-name">Pocket Money Allowance</span>
                 </div>
-                <span class="bucket-percent font-mono ${isFlexibleOver ? 'text-danger font-bold' : ''}">${flexiblePercent}% spent</span>
+                <span class="bucket-percent font-mono ${isPocketOver ? 'text-danger font-bold' : ''}">${pocketPercent}% spent</span>
               </div>
               <div class="bucket-progress-bar">
-                <div class="bucket-progress-fill" style="width: ${flexiblePercent}%; background: ${isFlexibleOver ? '#f43f5e' : (flexiblePercent > 70 ? '#f59e0b' : '#10b981')};"></div>
+                <div class="bucket-progress-fill" style="width: ${pocketPercent}%; background: ${isPocketOver ? '#f43f5e' : (pocketPercent > 70 ? '#f59e0b' : '#10b981')};"></div>
               </div>
               <div class="bucket-figures">
-                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(flexibleSpent)} <small>/ ${window.AppUtils.formatCurrency(plannedFlexible)}</small></span>
-                <span class="figure-hint ${isFlexibleOver ? 'text-danger font-semibold' : 'text-success'}">
-                  ${isFlexibleOver ? `Over by ${window.AppUtils.formatCurrency(flexibleSpent - plannedFlexible)}` : `${window.AppUtils.formatCurrency(remainingFlexible)} remaining`}
+                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(pocketSpent)} <small>/ ${window.AppUtils.formatCurrency(plannedPocket)}</small></span>
+                <span class="figure-hint ${isPocketOver ? 'text-danger font-semibold' : 'text-success'}">
+                  ${isPocketOver ? `Over by ${window.AppUtils.formatCurrency(pocketSpent - plannedPocket)}` : `${window.AppUtils.formatCurrency(remainingPocket)} left`}
                 </span>
               </div>
             </div>
 
-            <!-- Bucket 2: Fixed EMIs Commitment -->
+            <!-- Bucket 2: Wish & Lifestyle Expenses -->
+            <div class="allocation-bucket-item">
+              <div class="bucket-top">
+                <div class="bucket-label-wrap">
+                  <span class="bucket-dot" style="background-color: ${isWishOver ? '#f43f5e' : (wishPercent > 70 ? '#f59e0b' : '#8b5cf6')};"></span>
+                  <span class="bucket-name">Wish & Lifestyle</span>
+                </div>
+                <span class="bucket-percent font-mono ${isWishOver ? 'text-danger font-bold' : ''}">${wishPercent}% spent</span>
+              </div>
+              <div class="bucket-progress-bar">
+                <div class="bucket-progress-fill" style="width: ${wishPercent}%; background: ${isWishOver ? '#f43f5e' : (wishPercent > 70 ? '#f59e0b' : '#8b5cf6')};"></div>
+              </div>
+              <div class="bucket-figures">
+                <span class="figure-main font-mono">${window.AppUtils.formatCurrency(wishSpent)} <small>/ ${window.AppUtils.formatCurrency(plannedWishes)}</small></span>
+                <span class="figure-hint ${isWishOver ? 'text-danger font-semibold' : 'text-secondary'}">
+                  ${isWishOver ? `Over by ${window.AppUtils.formatCurrency(wishSpent - plannedWishes)}` : `${window.AppUtils.formatCurrency(remainingWish)} left`}
+                </span>
+              </div>
+            </div>
+
+            <!-- Bucket 3: Fixed EMIs Commitment -->
             <div class="allocation-bucket-item">
               <div class="bucket-top">
                 <div class="bucket-label-wrap">
@@ -488,7 +537,7 @@ window.DashboardView = {
               </div>
             </div>
 
-            <!-- Bucket 3: Investments & Wealth -->
+            <!-- Bucket 4: Investments & Wealth -->
             <div class="allocation-bucket-item">
               <div class="bucket-top">
                 <div class="bucket-label-wrap">
@@ -506,7 +555,7 @@ window.DashboardView = {
               </div>
             </div>
 
-            <!-- Bucket 4: Liquid Savings & Surplus -->
+            <!-- Bucket 5: Liquid Savings & Surplus -->
             <div class="allocation-bucket-item">
               <div class="bucket-top">
                 <div class="bucket-label-wrap">
@@ -549,6 +598,119 @@ window.DashboardView = {
                 <span class="dot" style="background-color: #8b5cf6;"></span>
                 <span>Investments: <strong>${window.AppUtils.formatCurrency(activeInvestments)}</strong></span>
               </div>
+              <div class="ratio-legend-item">
+                <span class="dot" style="background-color: #10b981;"></span>
+                <span>Net Savings: <strong>${window.AppUtils.formatCurrency(totalSavings)}</strong></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3B. EXPENSE PLAN SPENDING RATIO (POCKET MONEY VS WISH VS EMI) -->
+        <section class="card spending-ratio-card">
+          <div class="ratio-card-header">
+            <div class="allocation-card-title-group">
+              <div class="allocation-badge-icon" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%); color: #059669;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                  <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 class="card-title font-bold">Expense Plan Spending Ratio</h3>
+                <p class="card-subtitle">Real-time spend breakdown: Pocket Money vs Wish vs Fixed EMIs (${currentMonthName} ${this.selectedYear})</p>
+              </div>
+            </div>
+            <div class="ratio-total-badge">
+              <span class="badge badge-primary font-mono font-bold" style="font-size: 0.85rem; padding: 0.35rem 0.85rem;">
+                Total Tracked Spend: ${window.AppUtils.formatCurrency(totalTrackedExpenses)}
+              </span>
+            </div>
+          </div>
+
+          <!-- Multi-Segment Spending Ratio Bar -->
+          <div class="spending-ratio-bar-wrapper">
+            <div class="spending-ratio-progress-bar">
+              <div class="ratio-segment ratio-pocket" style="width: ${pocketRatio}%;" title="Pocket Money: ${pocketRatio}% (${window.AppUtils.formatCurrency(pocketSpent)})"></div>
+              <div class="ratio-segment ratio-wish" style="width: ${wishRatio}%;" title="Wish: ${wishRatio}% (${window.AppUtils.formatCurrency(wishSpent)})"></div>
+              <div class="ratio-segment ratio-emi" style="width: ${emiRatio}%;" title="Fixed EMIs: ${emiRatio}% (${window.AppUtils.formatCurrency(emiSpent)})"></div>
+              ${invRatio > 0 ? `<div class="ratio-segment ratio-inv" style="width: ${invRatio}%;" title="Investments: ${invRatio}% (${window.AppUtils.formatCurrency(investmentSpent)})"></div>` : ''}
+            </div>
+          </div>
+
+          <!-- 3 Breakdown Columns -->
+          <div class="ratio-breakdown-grid">
+            <!-- Column 1: Pocket Money -->
+            <div class="ratio-breakdown-col pocket-col">
+              <div class="col-header">
+                <div class="col-pill pocket-pill">
+                  <span class="col-dot pocket-dot"></span>
+                  <span class="col-title font-semibold">Pocket Money</span>
+                </div>
+                <span class="col-ratio font-mono font-bold text-success">${pocketRatio}%</span>
+              </div>
+              <div class="col-amount font-mono">${window.AppUtils.formatCurrency(pocketSpent)}</div>
+              <div class="col-budget-bar">
+                <div class="col-budget-fill" style="width: ${pocketPercent}%; background: ${isPocketOver ? '#f43f5e' : '#10b981'};"></div>
+              </div>
+              <div class="col-footer">
+                <span>Plan: ${window.AppUtils.formatCurrency(plannedPocket)}</span>
+                <span class="${isPocketOver ? 'text-danger font-semibold' : 'text-success'}">
+                  ${isPocketOver ? `Over by ${window.AppUtils.formatCurrency(pocketSpent - plannedPocket)}` : `${window.AppUtils.formatCurrency(remainingPocket)} left`}
+                </span>
+              </div>
+              <div class="col-tags">
+                <span>Food & Swiggy</span><span>Petrol & Travel</span><span>Apna Mart</span><span>Person UPI</span>
+              </div>
+            </div>
+
+            <!-- Column 2: Wish Expenses -->
+            <div class="ratio-breakdown-col wish-col">
+              <div class="col-header">
+                <div class="col-pill wish-pill">
+                  <span class="col-dot wish-dot"></span>
+                  <span class="col-title font-semibold">Wish & Lifestyle</span>
+                </div>
+                <span class="col-ratio font-mono font-bold" style="color: #8b5cf6;">${wishRatio}%</span>
+              </div>
+              <div class="col-amount font-mono">${window.AppUtils.formatCurrency(wishSpent)}</div>
+              <div class="col-budget-bar">
+                <div class="col-budget-fill" style="width: ${wishPercent}%; background: ${isWishOver ? '#f43f5e' : '#8b5cf6'};"></div>
+              </div>
+              <div class="col-footer">
+                <span>Plan: ${window.AppUtils.formatCurrency(plannedWishes)}</span>
+                <span class="${isWishOver ? 'text-danger font-semibold' : 'text-secondary'}">
+                  ${isWishOver ? `Over by ${window.AppUtils.formatCurrency(wishSpent - plannedWishes)}` : `${window.AppUtils.formatCurrency(remainingWish)} left`}
+                </span>
+              </div>
+              <div class="col-tags">
+                <span>Amazon</span><span>Flipkart</span><span>Movies (BMS/District)</span><span>E-Commerce</span>
+              </div>
+            </div>
+
+            <!-- Column 3: Fixed EMIs -->
+            <div class="ratio-breakdown-col emi-col">
+              <div class="col-header">
+                <div class="col-pill emi-pill">
+                  <span class="col-dot emi-dot"></span>
+                  <span class="col-title font-semibold">Fixed Loan EMIs</span>
+                </div>
+                <span class="col-ratio font-mono font-bold" style="color: #6366f1;">${emiRatio}%</span>
+              </div>
+              <div class="col-amount font-mono">${window.AppUtils.formatCurrency(emiSpent)}</div>
+              <div class="col-budget-bar">
+                <div class="col-budget-fill" style="width: ${emiPercent}%; background: #6366f1;"></div>
+              </div>
+              <div class="col-footer">
+                <span>Plan: ${window.AppUtils.formatCurrency(plannedEmis)}</span>
+                <span class="text-secondary font-mono">${(plan?.emis || []).length} active mandate${(plan?.emis || []).length === 1 ? '' : 's'}</span>
+              </div>
+              <div class="col-tags">
+                <span>Auto-Mandates</span><span>Home/Personal Loan</span><span>Scheduled</span>
+              </div>
+            </div>
+          </div>
+        </section>
               <div class="ratio-legend-item">
                 <span class="dot" style="background-color: #10b981;"></span>
                 <span>Net Savings: <strong>${window.AppUtils.formatCurrency(totalSavings)}</strong></span>
@@ -836,6 +998,16 @@ window.DashboardView = {
                   </div>
 
                   <div class="form-group">
+                    <label class="form-label" for="expense-type">Expense Type *</label>
+                    <select id="expense-type" name="type" class="form-select font-semibold">
+                      <option value="Pocket Money" selected>👜 Pocket Money (Food, Petrol, Personal, Grocery)</option>
+                      <option value="Wish">✨ Wish (Shopping, Movies, Lifestyle)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid-cols-2">
+                  <div class="form-group">
                     <label class="form-label" for="expense-date">Date</label>
                     <input
                       type="date"
@@ -845,17 +1017,17 @@ window.DashboardView = {
                       value="${window.AppUtils.getTodayDateString()}"
                     />
                   </div>
-                </div>
 
-                <div class="form-group">
-                  <label class="form-label" for="expense-notes">Notes / Store (Optional)</label>
-                  <input
-                    type="text"
-                    id="expense-notes"
-                    name="notes"
-                    class="form-input"
-                    placeholder="e.g. Flipkart discount deal, dinner with team"
-                  />
+                  <div class="form-group">
+                    <label class="form-label" for="expense-notes">Notes / Store (Optional)</label>
+                    <input
+                      type="text"
+                      id="expense-notes"
+                      name="notes"
+                      class="form-input"
+                      placeholder="e.g. Flipkart discount deal, dinner with team"
+                    />
+                  </div>
                 </div>
 
                 <button type="submit" class="btn btn-primary" id="btn-submit-expense" style="width: 100%; justify-content: center;">
@@ -907,6 +1079,14 @@ window.DashboardView = {
                   <option value="Education" ${this.filterCategory === 'Education' ? 'selected' : ''}>Education</option>
                   <option value="Personal" ${this.filterCategory === 'Personal' ? 'selected' : ''}>Personal</option>
                   <option value="Others" ${this.filterCategory === 'Others' ? 'selected' : ''}>Others</option>
+                </select>
+
+                <select id="expense-type-filter" class="form-select filter-select">
+                  <option value="all" ${this.filterType === 'all' ? 'selected' : ''}>All Types</option>
+                  <option value="Pocket Money" ${this.filterType === 'Pocket Money' ? 'selected' : ''}>Pocket Money</option>
+                  <option value="Wish" ${this.filterType === 'Wish' ? 'selected' : ''}>Wish</option>
+                  <option value="EMI" ${this.filterType === 'EMI' ? 'selected' : ''}>EMI</option>
+                  <option value="Investment" ${this.filterType === 'Investment' ? 'selected' : ''}>Investment</option>
                 </select>
 
                 <select id="expense-payment-filter" class="form-select filter-select">
@@ -1089,6 +1269,19 @@ window.DashboardView = {
         ${expenses.map(exp => {
           const id = exp._id || exp.id;
           const category = exp.category || 'Others';
+          const type = exp.type || 'Pocket Money';
+          let typeClass = 'type-pocket';
+          let typeIcon = '👜';
+          if (type === 'Wish') {
+            typeClass = 'type-wish';
+            typeIcon = '✨';
+          } else if (type === 'EMI') {
+            typeClass = 'type-emi';
+            typeIcon = '🏦';
+          } else if (type === 'Investment') {
+            typeClass = 'type-inv';
+            typeIcon = '📈';
+          }
           const color = window.AppCharts ? window.AppCharts.getCategoryColor(category) : '#6366f1';
           const paymentMethod = exp.paymentMethod || 'UPI';
           const dateStr = window.AppUtils.formatDate(exp.date);
@@ -1102,6 +1295,7 @@ window.DashboardView = {
                 <div class="txn-meta">
                   <div class="txn-title">${window.AppUtils.escapeHtml(exp.title)}</div>
                   <div class="txn-submeta">
+                    <span class="txn-type-chip ${typeClass}">${typeIcon} ${window.AppUtils.escapeHtml(type)}</span>
                     <span class="txn-category-chip">${window.AppUtils.escapeHtml(category)}</span>
                     <span class="txn-payment-chip">${window.AppUtils.escapeHtml(paymentMethod)}</span>
                     <span class="txn-date">${dateStr}</span>
@@ -1301,6 +1495,21 @@ window.DashboardView = {
 
     // 6. Expense Form Submission (POST /api/expenses)
     const expenseForm = document.getElementById('dashboard-expense-form');
+    const catSelect = document.getElementById('expense-category');
+    const typeSelect = document.getElementById('expense-type');
+
+    // Auto-sync Expense Type when Category changes (Shopping/Entertainment -> Wish, others -> Pocket Money)
+    if (catSelect && typeSelect) {
+      catSelect.onchange = () => {
+        const val = catSelect.value;
+        if (val === 'Shopping' || val === 'Wish Shopping' || val === 'Entertainment') {
+          typeSelect.value = 'Wish';
+        } else {
+          typeSelect.value = 'Pocket Money';
+        }
+      };
+    }
+
     if (expenseForm) {
       expenseForm.onsubmit = async (e) => {
         e.preventDefault();
@@ -1308,6 +1517,7 @@ window.DashboardView = {
         const title = expenseForm.elements['title'].value.trim();
         const amount = parseFloat(expenseForm.elements['amount'].value);
         const category = expenseForm.elements['category'].value;
+        const type = expenseForm.elements['type']?.value || ((category === 'Shopping' || category === 'Wish Shopping' || category === 'Entertainment') ? 'Wish' : 'Pocket Money');
         const paymentMethod = expenseForm.elements['paymentMethod'].value;
         const date = expenseForm.elements['date'].value;
         const notes = expenseForm.elements['notes']?.value.trim() || '';
@@ -1328,12 +1538,13 @@ window.DashboardView = {
             title,
             amount,
             category,
+            type,
             paymentMethod,
             date,
             notes
           });
 
-          window.Toast.show('Expense Saved!', `Recorded ₹${amount.toLocaleString('en-IN')} for ${title}.`, 'success');
+          window.Toast.show('Expense Saved!', `Recorded ₹${amount.toLocaleString('en-IN')} (${type}) for ${title}.`, 'success');
 
           // Reset form & focus
           expenseForm.reset();
@@ -1365,6 +1576,7 @@ window.DashboardView = {
     // 8. Search & Filters
     const searchInput = document.getElementById('expense-search-input');
     const catFilter = document.getElementById('expense-category-filter');
+    const typeFilter = document.getElementById('expense-type-filter');
     const payFilter = document.getElementById('expense-payment-filter');
 
     if (searchInput) {
@@ -1379,6 +1591,13 @@ window.DashboardView = {
     if (catFilter) {
       catFilter.onchange = (e) => {
         this.filterCategory = e.target.value;
+        this.filterAndRefreshExpensesList();
+      };
+    }
+
+    if (typeFilter) {
+      typeFilter.onchange = (e) => {
+        this.filterType = e.target.value;
         this.filterAndRefreshExpensesList();
       };
     }
@@ -1664,6 +1883,7 @@ window.DashboardView = {
       const res = await window.ExpenseService.getExpenses({
         limit: 50,
         category: this.filterCategory,
+        type: this.filterType,
         paymentMethod: this.filterPaymentMethod,
         search: this.searchQuery
       });

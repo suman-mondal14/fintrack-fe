@@ -48,6 +48,7 @@ window.ExpenseService = {
 
     const query = new URLSearchParams();
     if (params.category && params.category !== 'all') query.append('category', params.category);
+    if (params.type && params.type !== 'all') query.append('type', params.type);
     if (params.paymentMethod && params.paymentMethod !== 'all') query.append('paymentMethod', params.paymentMethod);
     if (params.startDate) query.append('startDate', params.startDate);
     if (params.endDate) query.append('endDate', params.endDate);
@@ -76,10 +77,12 @@ window.ExpenseService = {
       throw new Error('Please provide a valid title and positive expense amount.');
     }
 
+    const defaultType = (data.category === 'Shopping' || data.category === 'Entertainment') ? 'Wish' : 'Pocket Money';
     const payload = {
       title: data.title.trim(),
       amount: Number(data.amount),
       category: data.category || 'Others',
+      type: data.type || defaultType,
       date: data.date ? new Date(data.date).toISOString() : new Date().toISOString(),
       paymentMethod: data.paymentMethod || 'UPI',
       notes: (data.notes || data.note || '').trim()
