@@ -94,7 +94,7 @@ window.AppNavigation = {
       if (transactionEntryView) transactionEntryView.classList.remove('hidden');
       if (profileView) profileView.classList.add('hidden');
       if (headerTitle) headerTitle.textContent = 'New Transaction Entry';
-      if (headerSubtitle) headerSubtitle.textContent = 'AI screenshot upload or manual entry to MongoDB';
+      if (headerSubtitle) headerSubtitle.textContent = 'Upload a payment screenshot or add an expense manually';
       if (window.TransactionEntryView) {
         window.TransactionEntryView.render();
       }
@@ -252,7 +252,7 @@ window.AppNavigation = {
       miniName.textContent = displayName;
     }
     if (miniRole) {
-      miniRole.innerHTML = '<span class="text-success">● Connected to Backend</span>';
+      miniRole.innerHTML = '<span class="text-success">● Active Account</span>';
     }
     if (miniAvatar) {
       miniAvatar.textContent = window.AppUtils.getInitials(displayName);

@@ -27,15 +27,6 @@ window.AuthView = {
     this.render();
   },
 
-  getApiHostLabel() {
-    const baseUrl = window.AppConfig?.API_BASE_URL || 'http://localhost:5000/api';
-    try {
-      return new URL(baseUrl).host;
-    } catch (e) {
-      return baseUrl;
-    }
-  },
-
   render() {
     const container = this.getContainer();
     if (!container) return;
@@ -92,12 +83,6 @@ window.AuthView = {
             Already have an account?
             <button type="button" class="auth-switch-link" id="link-switch-to-login">Sign in here</button>
           `}
-        </div>
-
-        <!-- Server Connection Status -->
-        <div class="auth-server-status">
-          <span><span class="status-dot online"></span> Backend API: <code>${window.AppUtils.escapeHtml(this.getApiHostLabel())}</code></span>
-          <span>JWT Protected</span>
         </div>
       </div>
     `;

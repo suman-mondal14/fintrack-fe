@@ -34,7 +34,7 @@ window.TransactionEntryView = {
               New Transaction Entry
             </h2>
             <p class="text-muted" style="font-size: 0.85rem; margin-top: 0.25rem; margin-bottom: 0;">
-              Upload payment receipt screenshot or record expense details manually to MongoDB
+              Upload a payment receipt screenshot or enter expense details manually
             </p>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-back-to-dashboard">
@@ -90,7 +90,7 @@ window.TransactionEntryView = {
                 </div>
                 <div class="success-toast-text">
                   <strong id="page-success-toast-title">Expense Added Successfully!</strong>
-                  <span id="page-success-toast-details">Added to MongoDB</span>
+                  <span id="page-success-toast-details">Expense saved</span>
                 </div>
               </div>
               <span class="success-toast-badge" id="page-success-toast-badge">5s</span>
@@ -125,7 +125,7 @@ window.TransactionEntryView = {
                   </svg>
                   <span id="page-btn-select-file-text">${this._hasUploadedBefore ? 'Upload Another Screenshot' : 'Choose Screenshot'}</span>
                 </button>
-                <div class="dropzone-hint">Supports PNG, JPG, WEBP up to 10MB • Auto-extracted via Gemini Vision</div>
+                <div class="dropzone-hint">Supports PNG, JPG, WEBP up to 10MB • Smart receipt scanning</div>
               </div>
 
               <!-- PREVIEW STATE: File chosen, displays image & info with action button -->
@@ -156,10 +156,10 @@ window.TransactionEntryView = {
                 </button>
               </div>
 
-              <!-- LOADING STATE: While Gemini Vision AI is analyzing and saving to DB -->
+              <!-- LOADING STATE: While analyzing and saving screenshot -->
               <div class="dropzone-loading ${this.isAnalyzingScreenshot ? '' : 'hidden'}" id="page-dropzone-loading">
                 <div class="spinner" style="width: 38px; height: 38px;"></div>
-                <div class="loading-title">Analyzing Screenshot with Gemini AI...</div>
+                <div class="loading-title">Analyzing Screenshot...</div>
                 <div class="loading-subtitle">Extracting merchant, amount, category, and payment method...</div>
               </div>
             </div>
@@ -359,7 +359,7 @@ window.TransactionEntryView = {
         try {
           if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.innerHTML = `<span>Saving to MongoDB...</span>`;
+            submitBtn.innerHTML = `<span>Saving...</span>`;
           }
 
           await window.ExpenseService.createExpense({
@@ -390,7 +390,7 @@ window.TransactionEntryView = {
           }, 800);
         } catch (err) {
           console.error('Create Expense Error:', err);
-          window.Toast.show('Error', err.message || 'Failed to save expense to MongoDB.', 'error');
+          window.Toast.show('Error', err.message || 'Failed to save expense. Please try again.', 'error');
         } finally {
           if (submitBtn) {
             submitBtn.disabled = false;
@@ -494,13 +494,13 @@ window.TransactionEntryView = {
             // Show 5-second success notification banner in upload section
             this.showTemporarySuccess(
               'Expense Added Successfully!',
-              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title} in MongoDB.`
+              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title}.`
             );
 
             // Toast notification
             window.Toast.show(
-              'Expense Stored!',
-              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title} in MongoDB.`,
+              'Expense Saved!',
+              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title}.`,
               'success',
               5000
             );

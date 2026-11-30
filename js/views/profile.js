@@ -328,7 +328,7 @@ window.ProfileView = {
                       </svg>
                       Personal Details
                     </h3>
-                    <p class="card-subtitle">User account identity synced via /api/auth/profile</p>
+                    <p class="card-subtitle">Manage your personal account details</p>
                   </div>
                   <span class="badge badge-cyan">Section A</span>
                 </div>
@@ -336,7 +336,7 @@ window.ProfileView = {
                 <div class="form-group">
                   <label class="form-label" for="profile-name">
                     Full Name / Username *
-                    <span class="label-hint">Saved to User model</span>
+                    <span class="label-hint">Displayed on your account</span>
                   </label>
                   <input
                     type="text"
@@ -353,7 +353,7 @@ window.ProfileView = {
                   <div class="form-group">
                     <label class="form-label" for="profile-phone">
                       Phone Number *
-                      <span class="label-hint">Saved to User model</span>
+                      <span class="label-hint">Contact number</span>
                     </label>
                     <input
                       type="tel"
@@ -369,7 +369,7 @@ window.ProfileView = {
                   <div class="form-group">
                     <label class="form-label" for="profile-email">
                       Email Address (Account ID)
-                      <span class="label-hint">Primary Key</span>
+                      <span class="label-hint">Registered email</span>
                     </label>
                     <input
                       type="email"
@@ -1030,7 +1030,7 @@ window.ProfileView = {
       }
 
       try {
-        window.Toast.show('Saving Plan...', `Saving plan for ${monthLabel} to MongoDB...`, 'info', 2000);
+        window.Toast.show('Saving Plan...', `Saving your plan for ${monthLabel}...`, 'info', 2000);
 
         // 1. Update personal details via PUT /api/auth/profile
         await window.AuthService.updateProfile({ name, phone });
@@ -1049,7 +1049,7 @@ window.ProfileView = {
         this.currentMonthIncome = monthlyIncome;
         this.currentMonthPocketMoney = pocketMoneyAllocation;
 
-        window.Toast.show('Plan Synced!', `Financial plan for ${monthLabel} successfully saved to cloud MongoDB!`, 'success');
+        window.Toast.show('Plan Saved!', `Financial plan for ${monthLabel} saved successfully!`, 'success');
 
         // Update hero labels
         const avatar = document.getElementById('profile-avatar-badge');
@@ -1061,7 +1061,7 @@ window.ProfileView = {
         this.render();
       } catch (err) {
         console.error('Save Plan Error:', err);
-        window.Toast.show('Save Error', err.message || 'Failed to save financial plan to backend server.', 'error');
+        window.Toast.show('Save Error', err.message || 'Failed to save financial plan. Please try again.', 'error');
       }
     };
 

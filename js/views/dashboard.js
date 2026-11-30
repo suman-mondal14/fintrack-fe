@@ -919,7 +919,7 @@ window.DashboardView = {
                   </svg>
                   <span>${this.trendsViewMode === 'monthly' ? `12-Month Expense Trends (${this.selectedYear})` : 'Multi-Year Expense Comparison'}</span>
                 </h3>
-                <p class="card-subtitle" id="trend-chart-subtitle">${this.trendsViewMode === 'monthly' ? 'Monthly expense aggregate from MongoDB' : 'Year-over-year expense totals'}</p>
+                <p class="card-subtitle" id="trend-chart-subtitle">${this.trendsViewMode === 'monthly' ? 'Monthly expense breakdown' : 'Year-over-year expense totals'}</p>
               </div>
 
               <div class="flex items-center gap-2 flex-wrap">
@@ -1008,7 +1008,7 @@ window.DashboardView = {
                 </svg>
                 Recent Transactions
               </h3>
-              <p class="card-subtitle">Real-time entries saved to MongoDB</p>
+              <p class="card-subtitle">Your latest recorded transactions</p>
             </div>
             <div class="flex items-center gap-2">
               <span class="badge badge-purple" id="expense-count-badge">${this.expensesList.length} Records</span>
@@ -1165,7 +1165,7 @@ window.DashboardView = {
         </div>
         <div>
           <div class="success-title">Expense Stored Successfully!</div>
-          <div class="success-subtitle">Extracted via Gemini Vision AI and saved to MongoDB</div>
+          <div class="success-subtitle">Details extracted and saved to your account</div>
         </div>
       </div>
 
@@ -1328,9 +1328,9 @@ window.DashboardView = {
     const refreshBtn = document.getElementById('btn-refresh-dashboard');
     if (refreshBtn) {
       refreshBtn.onclick = async () => {
-        window.Toast.show('Refreshing Live Data...', 'Connecting to MongoDB...', 'info', 1500);
+        window.Toast.show('Refreshing...', 'Updating your latest data...', 'info', 1500);
         await this.loadDashboardData();
-        window.Toast.show('Synced!', 'Live charts & analytics updated from backend.', 'success');
+        window.Toast.show('Updated!', 'Your charts and analytics are up to date.', 'success');
       };
     }
 
@@ -1390,7 +1390,7 @@ window.DashboardView = {
           }
           if (subEl) {
             subEl.textContent = mode === 'monthly'
-              ? 'Monthly expense aggregate from MongoDB'
+              ? 'Monthly expense breakdown'
               : 'Year-over-year expense totals';
           }
 
@@ -1496,7 +1496,7 @@ window.DashboardView = {
         try {
           if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.innerHTML = `<span>Saving to MongoDB...</span>`;
+            submitBtn.innerHTML = `<span>Saving...</span>`;
           }
 
           const res = await window.ExpenseService.createExpense({
@@ -1520,7 +1520,7 @@ window.DashboardView = {
           await this.loadDashboardData();
         } catch (err) {
           console.error('Create Expense Error:', err);
-          window.Toast.show('Error', err.message || 'Failed to save expense to MongoDB.', 'error');
+          window.Toast.show('Error', err.message || 'Failed to save expense. Please try again.', 'error');
         } finally {
           if (submitBtn) {
             submitBtn.disabled = false;
@@ -1690,13 +1690,13 @@ window.DashboardView = {
             // Show 5-second success notification banner in upload section
             this.showTemporarySuccess(
               'Expense Added Successfully!',
-              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title} in MongoDB.`
+              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title}.`
             );
 
             // Toast notification for 5 seconds
             window.Toast.show(
-              'Expense Stored!',
-              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title} in MongoDB.`,
+              'Expense Saved!',
+              `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title}.`,
               'success',
               5000
             );
@@ -1880,7 +1880,7 @@ window.DashboardView = {
         if (confirm('Are you sure you want to delete this expense record?')) {
           try {
             await window.ExpenseService.deleteExpense(id);
-            window.Toast.show('Deleted', 'Expense removed from MongoDB.', 'info');
+            window.Toast.show('Deleted', 'Expense deleted.', 'info');
             await this.loadDashboardData();
           } catch (err) {
             console.error('Delete expense error:', err);

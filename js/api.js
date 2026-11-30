@@ -45,14 +45,10 @@ window.ApiClient = {
 
       return data;
     } catch (err) {
-      // Friendly message if backend server is unreachable
+      // Friendly message if server is unreachable
       if (err.name === 'TypeError' && err.message.includes('fetch')) {
-        const baseUrl = this.getBaseUrl();
-        const hint = window.AppConfig?.IS_LOCAL
-          ? 'Please ensure expense-tracker-be is running (npm run dev).'
-          : 'The backend server may be waking up or unreachable. Please try again in a moment.';
         const networkError = new Error(
-          `Cannot connect to backend server at ${baseUrl}. ${hint}`
+          'Unable to connect to the server right now. Please try again in a moment.'
         );
         networkError.isNetworkError = true;
         throw networkError;
