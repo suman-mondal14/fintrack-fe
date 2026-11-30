@@ -135,7 +135,7 @@ window.AppCharts = {
           <text
             x="${x + barWidth / 2}"
             y="${height - 14}"
-            fill="${isCurrent ? 'var(--primary-600)' : '#64748b'}"
+            fill="${isCurrent ? '#e11d48' : '#64748b'}"
             font-size="11"
             font-weight="${isCurrent ? '700' : '500'}"
             font-family="var(--font-sans)"
@@ -145,7 +145,7 @@ window.AppCharts = {
           </text>
 
           ${isCurrent ? `
-            <circle cx="${x + barWidth / 2}" cy="${height - 5}" r="2.5" fill="var(--primary-600)"/>
+            <circle cx="${x + barWidth / 2}" cy="${height - 5}" r="2.5" fill="#e11d48"/>
           ` : ''}
         </g>
       `;
@@ -156,12 +156,12 @@ window.AppCharts = {
         <svg viewBox="0 0 ${width} ${height}" class="interactive-chart-svg" preserveAspectRatio="xMidYMid meet">
           <defs>
             <linearGradient id="primaryBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#6366f1"/>
-              <stop offset="100%" stop-color="#4f46e5"/>
+              <stop offset="0%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#e11d48"/>
             </linearGradient>
             <linearGradient id="defaultBarGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#93c5fd"/>
-              <stop offset="100%" stop-color="#60a5fa"/>
+              <stop offset="0%" stop-color="#fdba74"/>
+              <stop offset="100%" stop-color="#fb7185"/>
             </linearGradient>
           </defs>
 
@@ -483,7 +483,7 @@ window.AppCharts = {
           <text
             x="${x + barWidth / 2}"
             y="${height - 14}"
-            fill="${isSelected ? 'var(--primary-600)' : '#64748b'}"
+            fill="${isSelected ? '#e11d48' : '#64748b'}"
             font-size="12"
             font-weight="${isSelected ? '700' : '600'}"
             font-family="var(--font-mono)"
@@ -493,7 +493,7 @@ window.AppCharts = {
           </text>
 
           ${isSelected ? `
-            <circle cx="${x + barWidth / 2}" cy="${height - 5}" r="2.5" fill="var(--primary-600)"/>
+            <circle cx="${x + barWidth / 2}" cy="${height - 5}" r="2.5" fill="#e11d48"/>
           ` : ''}
         </g>
       `;
@@ -504,12 +504,12 @@ window.AppCharts = {
         <svg viewBox="0 0 ${width} ${height}" class="interactive-chart-svg" preserveAspectRatio="xMidYMid meet">
           <defs>
             <linearGradient id="primaryYearGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#6366f1"/>
-              <stop offset="100%" stop-color="#4338ca"/>
+              <stop offset="0%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#e11d48"/>
             </linearGradient>
             <linearGradient id="cyanYearGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#06b6d4"/>
-              <stop offset="100%" stop-color="#0284c7"/>
+              <stop offset="0%" stop-color="#fdba74"/>
+              <stop offset="100%" stop-color="#fb7185"/>
             </linearGradient>
           </defs>
 

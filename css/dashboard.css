@@ -384,7 +384,7 @@
 }
 
 .chart-bar-rect.current-month-bar {
-  filter: drop-shadow(0 4px 6px rgba(99, 102, 241, 0.3));
+  filter: drop-shadow(0 4px 6px rgba(225, 29, 72, 0.28));
 }
 
 .chart-savings-bar-group .chart-bar-rect.current-month-bar {
