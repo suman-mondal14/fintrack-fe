@@ -39,8 +39,11 @@ window.AppNavigation = {
       return;
     }
 
-    if (viewName !== 'dashboard' && viewName !== 'profile') {
+    if (viewName !== 'dashboard' && viewName !== 'profile' && viewName !== 'transaction-entry' && viewName !== 'add-expense') {
       viewName = 'dashboard';
+    }
+    if (viewName === 'add-expense') {
+      viewName = 'transaction-entry';
     }
     this.activeView = viewName;
     if (window.location.hash !== '#' + viewName) {
@@ -67,12 +70,14 @@ window.AppNavigation = {
 
     // Toggle view containers
     const dashboardView = document.getElementById('dashboard-view');
+    const transactionEntryView = document.getElementById('transaction-entry-view');
     const profileView = document.getElementById('profile-view');
     const headerTitle = document.getElementById('header-view-title');
     const headerSubtitle = document.getElementById('header-view-subtitle');
 
     if (viewName === 'dashboard') {
       if (dashboardView) dashboardView.classList.remove('hidden');
+      if (transactionEntryView) transactionEntryView.classList.add('hidden');
       if (profileView) profileView.classList.add('hidden');
       if (headerTitle) headerTitle.textContent = 'Dashboard & Spending Pool';
       if (headerSubtitle) headerSubtitle.textContent = 'Real-time expense tracking & budget reduction';
@@ -84,8 +89,18 @@ window.AppNavigation = {
           window.DashboardView.loadDashboardData().catch(() => {});
         }
       }
+    } else if (viewName === 'transaction-entry') {
+      if (dashboardView) dashboardView.classList.add('hidden');
+      if (transactionEntryView) transactionEntryView.classList.remove('hidden');
+      if (profileView) profileView.classList.add('hidden');
+      if (headerTitle) headerTitle.textContent = 'New Transaction Entry';
+      if (headerSubtitle) headerSubtitle.textContent = 'AI screenshot upload or manual entry to MongoDB';
+      if (window.TransactionEntryView) {
+        window.TransactionEntryView.render();
+      }
     } else if (viewName === 'profile') {
       if (dashboardView) dashboardView.classList.add('hidden');
+      if (transactionEntryView) transactionEntryView.classList.add('hidden');
       if (profileView) profileView.classList.remove('hidden');
       if (headerTitle) headerTitle.textContent = 'User Profile & Financial Plan';
       if (headerSubtitle) headerSubtitle.textContent = 'Manage personal details, salary, EMIs and pool allowances';

@@ -15,13 +15,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Modular CSS Architecture -->
-  <link rel="stylesheet" href="css/variables.css?v=4.0" />
-  <link rel="stylesheet" href="css/base.css?v=4.0" />
-  <link rel="stylesheet" href="css/layout.css?v=4.0" />
-  <link rel="stylesheet" href="css/components.css?v=4.0" />
-  <link rel="stylesheet" href="css/dashboard.css?v=4.0" />
-  <link rel="stylesheet" href="css/profile.css?v=4.0" />
-  <link rel="stylesheet" href="css/auth.css?v=4.0" />
+  <link rel="stylesheet" href="css/variables.css?v=4.1" />
+  <link rel="stylesheet" href="css/base.css?v=4.1" />
+  <link rel="stylesheet" href="css/layout.css?v=4.1" />
+  <link rel="stylesheet" href="css/components.css?v=4.1" />
+  <link rel="stylesheet" href="css/dashboard.css?v=4.1" />
+  <link rel="stylesheet" href="css/profile.css?v=4.1" />
+  <link rel="stylesheet" href="css/auth.css?v=4.1" />
 </head>
 <body>
 
@@ -62,6 +62,17 @@
                 <rect x="3" y="16" width="7" height="5" rx="1"></rect>
               </svg>
               Dashboard
+            </button>
+          </li>
+
+          <li class="nav-item" data-view="transaction-entry">
+            <button type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="12" y1="8" x2="12" y2="16"></line>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+              Add Expense
             </button>
           </li>
 
@@ -125,7 +136,12 @@
             <!-- Populated by js/views/dashboard.js -->
           </div>
 
-          <!-- VIEW 2: PROFILE & FINANCIAL INFORMATION -->
+          <!-- VIEW 2: DEDICATED TRANSACTION ENTRY (AI SCREENSHOT & MANUAL FORM) -->
+          <div id="transaction-entry-view" class="view-section hidden">
+            <!-- Populated by js/views/transactionEntry.js -->
+          </div>
+
+          <!-- VIEW 3: PROFILE & FINANCIAL INFORMATION -->
           <div id="profile-view" class="view-section hidden">
             <!-- Populated by js/views/profile.js -->
           </div>
@@ -144,6 +160,16 @@
           <span>Dashboard</span>
         </button>
 
+        <button type="button" class="bottom-nav-item bottom-nav-action-circle" data-view="transaction-entry" aria-label="Add Expense">
+          <div class="nav-circle-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </div>
+          <span>Add</span>
+        </button>
+
         <button type="button" class="bottom-nav-item" data-view="profile" aria-label="Profile and Financials">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -159,21 +185,22 @@
   <div id="toast-container"></div>
 
   <!-- MODULAR JAVASCRIPT ARCHITECTURE -->
-  <script src="js/config.js?v=4.0"></script>
-  <script src="js/storage.js?v=4.0"></script>
-  <script src="js/api.js?v=4.0"></script>
-  <script src="js/services/authService.js?v=4.0"></script>
-  <script src="js/services/financialService.js?v=4.0"></script>
-  <script src="js/services/expenseService.js?v=4.0"></script>
-  <script src="js/services/dashboardService.js?v=4.0"></script>
-  <script src="js/utils.js?v=4.0"></script>
-  <script src="js/state.js?v=4.0"></script>
-  <script src="js/components/toast.js?v=4.0"></script>
-  <script src="js/components/charts.js?v=4.0"></script>
-  <script src="js/views/dashboard.js?v=4.0"></script>
-  <script src="js/views/profile.js?v=4.0"></script>
-  <script src="js/views/auth.js?v=4.0"></script>
-  <script src="js/components/navigation.js?v=4.0"></script>
-  <script src="js/app.js?v=4.0"></script>
+  <script src="js/config.js?v=4.1"></script>
+  <script src="js/storage.js?v=4.1"></script>
+  <script src="js/api.js?v=4.1"></script>
+  <script src="js/services/authService.js?v=4.1"></script>
+  <script src="js/services/financialService.js?v=4.1"></script>
+  <script src="js/services/expenseService.js?v=4.1"></script>
+  <script src="js/services/dashboardService.js?v=4.1"></script>
+  <script src="js/utils.js?v=4.1"></script>
+  <script src="js/state.js?v=4.1"></script>
+  <script src="js/components/toast.js?v=4.1"></script>
+  <script src="js/components/charts.js?v=4.1"></script>
+  <script src="js/views/dashboard.js?v=4.1"></script>
+  <script src="js/views/transactionEntry.js?v=4.1"></script>
+  <script src="js/views/profile.js?v=4.1"></script>
+  <script src="js/views/auth.js?v=4.1"></script>
+  <script src="js/components/navigation.js?v=4.1"></script>
+  <script src="js/app.js?v=4.1"></script>
 </body>
 </html>

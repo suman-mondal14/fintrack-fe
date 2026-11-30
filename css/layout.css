@@ -360,6 +360,51 @@
   transform: translateY(-1px);
 }
 
+/* Center Circular Floating Action Button in Mobile Bottom Nav */
+.bottom-nav-action-circle {
+  position: relative;
+  overflow: visible;
+  padding: 0;
+}
+
+.bottom-nav-action-circle .nav-circle-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary-600) 0%, var(--primary-700) 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+  transform: translateY(-8px);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+}
+
+.bottom-nav-action-circle svg {
+  width: 22px;
+  height: 22px;
+  stroke: #ffffff !important;
+  stroke-width: 2.5;
+}
+
+.bottom-nav-action-circle:hover .nav-circle-btn,
+.bottom-nav-action-circle:active .nav-circle-btn {
+  transform: translateY(-10px) scale(1.06);
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.55);
+}
+
+.bottom-nav-action-circle.active .nav-circle-btn {
+  background: linear-gradient(135deg, #4338ca 0%, #3730a3 100%);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3), 0 6px 16px rgba(99, 102, 241, 0.5);
+}
+
+.bottom-nav-action-circle span {
+  margin-top: -6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 /* View Containers */
 .content-body {
   padding: 2rem;

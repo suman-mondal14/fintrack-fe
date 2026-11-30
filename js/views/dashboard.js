@@ -998,298 +998,78 @@ window.DashboardView = {
           </div>
         </section>
 
-        <!-- 5. MAIN CONTENT: QUICK ADD EXPENSE FORM + CLOUD TRANSACTIONS -->
-        <div class="dashboard-layout-grid">
-          <!-- QUICK ADD EXPENSE: AI SCREENSHOT OR MANUAL ENTRY -->
-          <div class="card" id="add-expense-card">
-            <div class="card-header flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <h3 class="card-title text-primary">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                  </svg>
-                  Quick Add Expense
-                </h3>
-                <p class="card-subtitle">AI screenshot upload or manual entry to MongoDB</p>
-              </div>
-
-              <!-- Mode Switcher Tabs -->
-              <div class="expense-entry-tabs">
-                <button type="button" class="entry-tab-btn ${this.activeEntryTab === 'upload' ? 'active' : ''}" id="tab-quick-upload" data-tab="upload" title="Upload screenshot from GPay, PhonePe, Paytm or bill">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                    <polyline points="21 15 16 10 5 21"></polyline>
-                  </svg>
-                  <span>AI Screenshot</span>
-                </button>
-                <button type="button" class="entry-tab-btn ${this.activeEntryTab === 'manual' ? 'active' : ''}" id="tab-manual-entry" data-tab="manual" title="Fill expense details manually">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <path d="M12 5v14M5 12h14"></path>
-                  </svg>
-                  <span>Manual Form</span>
-                </button>
-              </div>
+        <!-- 5. RECENT TRANSACTIONS LEDGER -->
+        <div class="card" id="recent-transactions-card" style="margin-top: 1.5rem;">
+          <div class="card-header flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 class="card-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                </svg>
+                Recent Transactions
+              </h3>
+              <p class="card-subtitle">Real-time entries saved to MongoDB</p>
             </div>
-
-            <!-- PANEL 1: AI SCREENSHOT QUICK UPLOAD -->
-            <div id="panel-screenshot-upload" class="expense-panel ${this.activeEntryTab === 'upload' ? '' : 'hidden'}">
-              <!-- 5-SECOND SUCCESS NOTIFICATION BANNER -->
-              <div class="upload-success-toast hidden" id="upload-success-toast">
-                <div class="success-toast-content">
-                  <div class="success-icon-mini">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                  </div>
-                  <div class="success-toast-text">
-                    <strong id="success-toast-title">Expense Added Successfully!</strong>
-                    <span id="success-toast-details">Added to MongoDB</span>
-                  </div>
-                </div>
-                <span class="success-toast-badge" id="success-toast-badge">5s</span>
-              </div>
-
-              <div class="screenshot-dropzone" id="screenshot-dropzone">
-                <input
-                  type="file"
-                  id="screenshot-file-input"
-                  accept="image/png, image/jpeg, image/jpg, image/webp"
-                  style="display: none;"
-                />
-
-                <!-- IDLE STATE: Upload Button & Drag-and-Drop Area -->
-                <div class="dropzone-idle ${this.selectedScreenshotFile || this.isAnalyzingScreenshot ? 'hidden' : ''}" id="dropzone-idle">
-                  <div class="dropzone-icon">
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
-                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                      <polyline points="21 15 16 10 5 21"></polyline>
-                    </svg>
-                  </div>
-                  <div class="dropzone-text">
-                    <div class="dropzone-title">Upload Payment Screenshot</div>
-                    <div class="dropzone-subtitle">Drop GPay, PhonePe, Paytm, or bill receipt image here, or tap to choose</div>
-                  </div>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-select-file">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="17 8 12 3 7 8"></polyline>
-                      <line x1="12" y1="3" x2="12" y2="15"></line>
-                    </svg>
-                    <span id="btn-select-file-text">${this._hasUploadedBefore ? 'Upload Another Screenshot' : 'Choose Screenshot'}</span>
-                  </button>
-                  <div class="dropzone-hint">Supports PNG, JPG, WEBP up to 10MB • Auto-extracted via Gemini Vision</div>
-                </div>
-
-                <!-- PREVIEW STATE: File chosen, displays image & info with action button -->
-                <div class="dropzone-preview ${this.selectedScreenshotFile && !this.isAnalyzingScreenshot ? '' : 'hidden'}" id="dropzone-preview">
-                  <div class="preview-card">
-                    <div class="preview-img-wrap">
-                      <img id="preview-image" src="${this.previewDataUrl || ''}" alt="Payment Screenshot Preview" />
-                    </div>
-                    <div class="preview-meta">
-                      <div class="preview-filename font-semibold" id="preview-filename">${this.selectedScreenshotFile ? window.AppUtils.escapeHtml(this.selectedScreenshotFile.name) : ''}</div>
-                      <div class="preview-filesize font-mono text-muted" id="preview-filesize">${this.selectedScreenshotFile ? (this.selectedScreenshotFile.size / 1024).toFixed(1) + ' KB' : ''}</div>
-                      <div class="preview-ready-pill badge badge-primary">Ready to scan & store</div>
-                    </div>
-                    <button type="button" class="btn-icon delete-btn" id="btn-remove-preview" title="Remove image">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                      </svg>
-                    </button>
-                  </div>
-
-                  <!-- ACTION BUTTON TO STORE BY API CALL -->
-                  <button type="button" class="btn btn-primary" id="btn-extract-store-expense" style="width: 100%; justify-content: center; margin-top: 1rem;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                    <span>Extract & Store Expense via AI</span>
-                  </button>
-                </div>
-
-                <!-- LOADING STATE: While Gemini Vision AI is analyzing and saving to DB -->
-                <div class="dropzone-loading ${this.isAnalyzingScreenshot ? '' : 'hidden'}" id="dropzone-loading">
-                  <div class="spinner" style="width: 38px; height: 38px;"></div>
-                  <div class="loading-title">Analyzing Screenshot with Gemini AI...</div>
-                  <div class="loading-subtitle">Extracting merchant, amount, category, and payment method...</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- PANEL 2: MANUAL FORM -->
-            <div id="panel-manual-entry" class="expense-panel ${this.activeEntryTab === 'manual' ? '' : 'hidden'}">
-              <form id="dashboard-expense-form">
-                <div class="form-group">
-                  <label class="form-label" for="expense-title">Expense Title / Description *</label>
-                  <input
-                    type="text"
-                    id="expense-title"
-                    name="title"
-                    class="form-input"
-                    placeholder="e.g. Swiggy Dinner, Amazon Shoes, Wifi Bill"
-                    required
-                  />
-                </div>
-
-                <div class="grid-cols-2">
-                  <div class="form-group">
-                    <label class="form-label" for="expense-amount">Amount (₹) *</label>
-                    <div class="input-affix-wrapper">
-                      <span class="affix-prefix">₹</span>
-                      <input
-                        type="number"
-                        id="expense-amount"
-                        name="amount"
-                        class="form-input font-mono font-semibold"
-                        placeholder="0.00"
-                        min="0.01"
-                        step="any"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div class="form-group">
-                    <label class="form-label" for="expense-category">Category *</label>
-                    <select id="expense-category" name="category" class="form-select">
-                      <option value="Groceries">Groceries & Daily Essentials (Apna Mart, DMart, Blinkit)</option>
-                      <option value="Food & Dining">Food & Dining (Swiggy, Zomato, Cafe)</option>
-                      <option value="Entertainment">Entertainment & OTT (BookMyShow, Movies, Netflix)</option>
-                      <option value="Wish Shopping">Wishlist & Goal Purchase (Electronics, Gadgets, Wish Items)</option>
-                      <option value="Shopping">Shopping & Lifestyle (Amazon, Flipkart, Myntra)</option>
-                      <option value="Bills & Utilities">Bills & Utilities (Electricity, Wi-Fi, Recharge)</option>
-                      <option value="Transport">Transport & Fuel (Uber, Ola, Petrol, Metro)</option>
-                      <option value="Health">Health & Medical (Pharmacy, Clinic, Doctor)</option>
-                      <option value="Education">Education & Learning (Courses, Books, Tuition)</option>
-                      <option value="Personal">Personal / P2P Transfer (Friends, Family)</option>
-                      <option value="Others">Others</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="grid-cols-2">
-                  <div class="form-group">
-                    <label class="form-label" for="expense-payment">Payment Method *</label>
-                    <select id="expense-payment" name="paymentMethod" class="form-select">
-                      <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
-                      <option value="Cash">Cash</option>
-                      <option value="Credit Card">Credit Card</option>
-                      <option value="Debit Card">Debit Card</option>
-                      <option value="Net Banking">Net Banking</option>
-                      <option value="Others">Others</option>
-                    </select>
-                  </div>
-
-                  <div class="form-group">
-                    <label class="form-label" for="expense-type">Expense Type *</label>
-                    <select id="expense-type" name="type" class="form-select font-semibold">
-                      <option value="Pocket Money" selected>👜 Pocket Money (Food, Petrol, Personal, Grocery)</option>
-                      <option value="Wish">✨ Wish (Shopping, Movies, Lifestyle)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="grid-cols-2">
-                  <div class="form-group">
-                    <label class="form-label" for="expense-date">Date</label>
-                    <input
-                      type="date"
-                      id="expense-date"
-                      name="date"
-                      class="form-input"
-                      value="${window.AppUtils.getTodayDateString()}"
-                    />
-                  </div>
-
-                  <div class="form-group">
-                    <label class="form-label" for="expense-notes">Notes / Store (Optional)</label>
-                    <input
-                      type="text"
-                      id="expense-notes"
-                      name="notes"
-                      class="form-input"
-                      placeholder="e.g. Flipkart discount deal, dinner with team"
-                    />
-                  </div>
-                </div>
-
-                <button type="submit" class="btn btn-primary" id="btn-submit-expense" style="width: 100%; justify-content: center;">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <path d="M12 5v14M5 12h14"></path>
-                  </svg>
-                  <span>Save Expense & Sync</span>
-                </button>
-              </form>
+            <div class="flex items-center gap-2">
+              <span class="badge badge-purple" id="expense-count-badge">${this.expensesList.length} Records</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-inline-add-expense" style="gap: 0.35rem;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Add Expense</span>
+              </button>
             </div>
           </div>
 
-          <!-- RECENT TRANSACTIONS (MOBILE APP CARDS / LIST) -->
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                  </svg>
-                  Recent Transactions
-                </h3>
-                <p class="card-subtitle">Real-time entries saved to MongoDB</p>
-              </div>
-              <span class="badge badge-purple" id="expense-count-badge">${this.expensesList.length} Records</span>
+          <!-- Search & Filters -->
+          <div class="expense-filter-bar">
+            <input
+              type="text"
+              id="expense-search-input"
+              class="form-input expense-search-input"
+              placeholder="Search transactions..."
+              value="${window.AppUtils.escapeHtml(this.searchQuery)}"
+            />
+
+            <div class="filter-selects-wrap">
+              <select id="expense-category-filter" class="form-select filter-select">
+                <option value="all" ${this.filterCategory === 'all' ? 'selected' : ''}>All Categories</option>
+                <option value="Groceries" ${this.filterCategory === 'Groceries' ? 'selected' : ''}>Groceries</option>
+                <option value="Food & Dining" ${this.filterCategory === 'Food & Dining' ? 'selected' : ''}>Food & Dining</option>
+                <option value="Entertainment" ${this.filterCategory === 'Entertainment' ? 'selected' : ''}>Entertainment</option>
+                <option value="Wish Shopping" ${this.filterCategory === 'Wish Shopping' ? 'selected' : ''}>Wishlist Purchases</option>
+                <option value="Shopping" ${this.filterCategory === 'Shopping' ? 'selected' : ''}>Shopping</option>
+                <option value="Bills & Utilities" ${this.filterCategory === 'Bills & Utilities' ? 'selected' : ''}>Bills & Utilities</option>
+                <option value="Transport" ${this.filterCategory === 'Transport' ? 'selected' : ''}>Transport</option>
+                <option value="Health" ${this.filterCategory === 'Health' ? 'selected' : ''}>Health</option>
+                <option value="Education" ${this.filterCategory === 'Education' ? 'selected' : ''}>Education</option>
+                <option value="Personal" ${this.filterCategory === 'Personal' ? 'selected' : ''}>Personal</option>
+                <option value="Others" ${this.filterCategory === 'Others' ? 'selected' : ''}>Others</option>
+              </select>
+
+              <select id="expense-type-filter" class="form-select filter-select">
+                <option value="all" ${this.filterType === 'all' ? 'selected' : ''}>All Types</option>
+                <option value="Pocket Money" ${this.filterType === 'Pocket Money' ? 'selected' : ''}>Pocket Money</option>
+                <option value="Wish" ${this.filterType === 'Wish' ? 'selected' : ''}>Wish</option>
+                <option value="EMI" ${this.filterType === 'EMI' ? 'selected' : ''}>EMI</option>
+                <option value="Investment" ${this.filterType === 'Investment' ? 'selected' : ''}>Investment</option>
+              </select>
+
+              <select id="expense-payment-filter" class="form-select filter-select">
+                <option value="all" ${this.filterPaymentMethod === 'all' ? 'selected' : ''}>All Payment</option>
+                <option value="UPI" ${this.filterPaymentMethod === 'UPI' ? 'selected' : ''}>UPI</option>
+                <option value="Cash" ${this.filterPaymentMethod === 'Cash' ? 'selected' : ''}>Cash</option>
+                <option value="Credit Card" ${this.filterPaymentMethod === 'Credit Card' ? 'selected' : ''}>Credit Card</option>
+                <option value="Debit Card" ${this.filterPaymentMethod === 'Debit Card' ? 'selected' : ''}>Debit Card</option>
+                <option value="Net Banking" ${this.filterPaymentMethod === 'Net Banking' ? 'selected' : ''}>Net Banking</option>
+              </select>
             </div>
+          </div>
 
-            <!-- Search & Filters -->
-            <div class="expense-filter-bar">
-              <input
-                type="text"
-                id="expense-search-input"
-                class="form-input expense-search-input"
-                placeholder="Search transactions..."
-                value="${window.AppUtils.escapeHtml(this.searchQuery)}"
-              />
-
-              <div class="filter-selects-wrap">
-                <select id="expense-category-filter" class="form-select filter-select">
-                  <option value="all" ${this.filterCategory === 'all' ? 'selected' : ''}>All Categories</option>
-                  <option value="Groceries" ${this.filterCategory === 'Groceries' ? 'selected' : ''}>Groceries</option>
-                  <option value="Food & Dining" ${this.filterCategory === 'Food & Dining' ? 'selected' : ''}>Food & Dining</option>
-                  <option value="Entertainment" ${this.filterCategory === 'Entertainment' ? 'selected' : ''}>Entertainment</option>
-                  <option value="Wish Shopping" ${this.filterCategory === 'Wish Shopping' ? 'selected' : ''}>Wishlist Purchases</option>
-                  <option value="Shopping" ${this.filterCategory === 'Shopping' ? 'selected' : ''}>Shopping</option>
-                  <option value="Bills & Utilities" ${this.filterCategory === 'Bills & Utilities' ? 'selected' : ''}>Bills & Utilities</option>
-                  <option value="Transport" ${this.filterCategory === 'Transport' ? 'selected' : ''}>Transport</option>
-                  <option value="Health" ${this.filterCategory === 'Health' ? 'selected' : ''}>Health</option>
-                  <option value="Education" ${this.filterCategory === 'Education' ? 'selected' : ''}>Education</option>
-                  <option value="Personal" ${this.filterCategory === 'Personal' ? 'selected' : ''}>Personal</option>
-                  <option value="Others" ${this.filterCategory === 'Others' ? 'selected' : ''}>Others</option>
-                </select>
-
-                <select id="expense-type-filter" class="form-select filter-select">
-                  <option value="all" ${this.filterType === 'all' ? 'selected' : ''}>All Types</option>
-                  <option value="Pocket Money" ${this.filterType === 'Pocket Money' ? 'selected' : ''}>Pocket Money</option>
-                  <option value="Wish" ${this.filterType === 'Wish' ? 'selected' : ''}>Wish</option>
-                  <option value="EMI" ${this.filterType === 'EMI' ? 'selected' : ''}>EMI</option>
-                  <option value="Investment" ${this.filterType === 'Investment' ? 'selected' : ''}>Investment</option>
-                </select>
-
-                <select id="expense-payment-filter" class="form-select filter-select">
-                  <option value="all" ${this.filterPaymentMethod === 'all' ? 'selected' : ''}>All Payment</option>
-                  <option value="UPI" ${this.filterPaymentMethod === 'UPI' ? 'selected' : ''}>UPI</option>
-                  <option value="Cash" ${this.filterPaymentMethod === 'Cash' ? 'selected' : ''}>Cash</option>
-                  <option value="Credit Card" ${this.filterPaymentMethod === 'Credit Card' ? 'selected' : ''}>Credit Card</option>
-                  <option value="Debit Card" ${this.filterPaymentMethod === 'Debit Card' ? 'selected' : ''}>Debit Card</option>
-                  <option value="Net Banking" ${this.filterPaymentMethod === 'Net Banking' ? 'selected' : ''}>Net Banking</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Transaction Cards List -->
-            <div class="transaction-list-container" id="transactions-container">
-              ${this.renderTransactionCards(this.expensesList)}
-            </div>
+          <!-- Transaction Cards List -->
+          <div class="transaction-list-container" id="transactions-container">
+            ${this.renderTransactionCards(this.expensesList)}
           </div>
         </div>
 
@@ -1554,18 +1334,16 @@ window.DashboardView = {
       };
     }
 
-    // 3. Quick Add Jump Trigger
+    // 3. Quick Add Jump Trigger -> Navigate to Dedicated Transaction Entry View
     const quickAddBtn = document.getElementById('btn-quick-add-trigger');
     const inlineAddBtn = document.getElementById('btn-inline-add-expense');
-    const focusAddForm = () => {
-      const titleInput = document.getElementById('expense-title');
-      if (titleInput) {
-        titleInput.focus();
-        titleInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const navigateToAddExpense = () => {
+      if (window.AppNavigation) {
+        window.AppNavigation.navigate('transaction-entry');
       }
     };
-    if (quickAddBtn) quickAddBtn.onclick = focusAddForm;
-    if (inlineAddBtn) inlineAddBtn.onclick = focusAddForm;
+    if (quickAddBtn) quickAddBtn.onclick = navigateToAddExpense;
+    if (inlineAddBtn) inlineAddBtn.onclick = navigateToAddExpense;
 
     // 4. Onboarding & Month Plan Config Triggers
     const onboardingBtn = document.getElementById('btn-goto-profile-setup');
