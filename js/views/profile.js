@@ -15,6 +15,8 @@ window.ProfileView = {
   tempInvestments: [],
   tempWishExpenses: [],
   isLoading: false,
+  _hasLoadedSessionData: false,
+  _loadPromise: null,
 
   monthNames: [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -41,6 +43,21 @@ window.ProfileView = {
     return this.selectedYear === now.getFullYear() && this.selectedMonth === (now.getMonth() + 1);
   },
 
+  reset() {
+    const now = new Date();
+    this.selectedYear = now.getFullYear();
+    this.selectedMonth = now.getMonth() + 1;
+    this.hasPlanForSelectedMonth = false;
+    this.currentMonthIncome = 0;
+    this.currentMonthPocketMoney = 0;
+    this.tempEmis = [];
+    this.tempInvestments = [];
+    this.tempWishExpenses = [];
+    this.isLoading = false;
+    this._hasLoadedSessionData = false;
+    this._loadPromise = null;
+  },
+
   async init() {
     this.getContainer();
     // Default to current year & month on initial open
@@ -60,17 +77,31 @@ window.ProfileView = {
       return;
     }
 
-    try {
-      this.isLoading = true;
-
-      // 1. Fetch Personal Details (GET /api/auth/profile)
-      await window.AuthService.fetchProfile().catch(e => console.warn('Auth profile fetch:', e.message));
-
-      // 2. Fetch Financial Plan for selected month (GET /api/finances?month=YYYY-MM)
-      await this.loadMonthPlan(this.getSelectedMonthString());
-    } finally {
-      this.isLoading = false;
+    if (this._loadPromise) {
+      return this._loadPromise;
     }
+
+    this._loadPromise = (async () => {
+      try {
+        this.isLoading = true;
+
+        // 1. Fetch Personal Details (GET /api/auth/profile)
+        await window.AuthService.fetchProfile().catch(e => console.warn('Auth profile fetch:', e.message));
+
+        // 2. Fetch Financial Plan for selected month (GET /api/finances?month=YYYY-MM)
+        await this.loadMonthPlan(this.getSelectedMonthString());
+      } finally {
+        this.isLoading = false;
+        this._loadPromise = null;
+        const activeEl = document.activeElement;
+        const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && activeEl.closest('#profile-view');
+        if (!isTyping) {
+          this.render();
+        }
+      }
+    })();
+
+    return this._loadPromise;
   },
 
   /**
@@ -80,6 +111,10 @@ window.ProfileView = {
   async loadMonthPlan(monthStr) {
     try {
       const planRes = await window.FinancialService.getMonthPlan(monthStr);
+
+      if (planRes && planRes.success) {
+        this._hasLoadedSessionData = true;
+      }
 
       if (planRes && planRes.hasProfile && planRes.profile) {
         const p = planRes.profile;

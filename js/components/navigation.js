@@ -104,7 +104,12 @@ window.AppNavigation = {
       if (profileView) profileView.classList.remove('hidden');
       if (headerTitle) headerTitle.textContent = 'User Profile & Financial Plan';
       if (headerSubtitle) headerSubtitle.textContent = 'Manage personal details, salary, EMIs and pool allowances';
-      window.ProfileView.render();
+      if (window.ProfileView) {
+        window.ProfileView.render();
+        if (!window.ProfileView._hasLoadedSessionData || window.ProfileView._loadPromise) {
+          window.ProfileView.loadAllBackendData().catch(() => {});
+        }
+      }
     }
 
     // Close mobile drawer and backdrop if open
@@ -127,14 +132,21 @@ window.AppNavigation = {
 
     this.updateHeaderUser(window.AppState.profile?.personal);
 
-    // Fetch user's financial plan from MongoDB into memory
+    // Fetch user's financial plan into memory
     if (window.FinancialService) {
       window.FinancialService.getProfile().catch(err => {
         console.warn('Startup finances fetch:', err.message);
       });
     }
 
-    if (window.DashboardView) {
+    if (window.ProfileView) {
+      window.ProfileView.reset();
+      window.ProfileView.loadAllBackendData().catch(err => {
+        console.warn('Startup profile fetch:', err.message);
+      });
+    }
+
+    if (window.DashboardView && targetView !== 'dashboard') {
       window.DashboardView.loadDashboardData().catch(err => {
         console.warn('Startup dashboard fetch:', err.message);
       });
@@ -150,6 +162,20 @@ window.AppNavigation = {
     // Clear runtime in-memory profile and state
     if (window.AppState) {
       window.AppState.resetDefaults();
+    }
+    if (window.ProfileView && typeof window.ProfileView.reset === 'function') {
+      window.ProfileView.reset();
+    }
+    if (window.DashboardView) {
+      window.DashboardView.summaryData = null;
+      window.DashboardView.monthlyTrendsData = null;
+      window.DashboardView.yearlyTrendsData = null;
+      window.DashboardView.categoryData = null;
+      window.DashboardView.expensesList = [];
+      window.DashboardView.currentMonthPlan = null;
+      window.DashboardView.hasMonthPlan = false;
+      window.DashboardView.monthlySavingsData = null;
+      window.DashboardView.yearlySavingsData = null;
     }
 
     const authContainer = document.getElementById('auth-container');
