@@ -2,12 +2,28 @@
  * Configuration & Default Data - FinTrack Expense Tracker
  */
 
+const runtimeEnv = window.__ENV__ || {};
+const currentHostname = (window.location && window.location.hostname) || '';
+const currentProtocol = (window.location && window.location.protocol) || '';
+
+const isLocalHost =
+  currentProtocol === 'file:' ||
+  currentHostname === 'localhost' ||
+  currentHostname === '127.0.0.1' ||
+  currentHostname === '0.0.0.0' ||
+  currentHostname === '[::1]' ||
+  currentHostname.endsWith('.local');
+
+const localApiBaseUrl = (runtimeEnv.LOCAL_API_BASE_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+const prodApiBaseUrl = (runtimeEnv.PROD_API_BASE_URL || 'https://fintrack-be-idz8.onrender.com/api').replace(/\/+$/, '');
+
 window.AppConfig = {
   APP_NAME: 'FinTrack',
   CURRENCY: '₹',
 
-  // Backend API Base URL (expense-tracker-be server)
-  API_BASE_URL: 'http://localhost:5000/api',
+  // Environment-aware Backend API Base URL (local dev vs production Netlify/Render)
+  IS_LOCAL: isLocalHost,
+  API_BASE_URL: isLocalHost ? localApiBaseUrl : prodApiBaseUrl,
 
   // Browser storage is restricted exclusively to session auth token & user profile
   STORAGE_KEYS: {
