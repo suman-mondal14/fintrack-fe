@@ -25,10 +25,12 @@ window.AppConfig = {
   IS_LOCAL: isLocalHost,
   API_BASE_URL: isLocalHost ? localApiBaseUrl : prodApiBaseUrl,
 
-  // Browser storage is restricted exclusively to session auth token & user profile
+  // Browser storage is restricted exclusively to persistent auth token (30 days) & basic user profile
+  AUTH_PERSIST_DAYS: 30,
   STORAGE_KEYS: {
     AUTH_TOKEN: 'fintrack_auth_token_v1',
-    AUTH_USER: 'fintrack_auth_user_v1'
+    AUTH_USER: 'fintrack_auth_user_v1',
+    AUTH_EXPIRES_AT: 'fintrack_auth_expires_at_v1'
   },
 
   // Standardized 10 Canonical Expense Categories (Unified with backend categories.js)

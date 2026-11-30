@@ -37,6 +37,20 @@ window.ApiClient = {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        const isAuthEndpoint = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
+        if (response.status === 401 && token && !isAuthEndpoint) {
+          if (window.AuthService && typeof window.AuthService.logout === 'function') {
+            window.AuthService.logout(true);
+          } else if (window.StorageService) {
+            window.StorageService.clearAuth();
+          }
+          if (window.ProfileView && typeof window.ProfileView.reset === 'function') {
+            window.ProfileView.reset();
+          }
+          if (window.AppNavigation && typeof window.AppNavigation.checkAuthAndRoute === 'function') {
+            window.AppNavigation.checkAuthAndRoute();
+          }
+        }
         const error = new Error(data.message || `Request failed with status ${response.status}`);
         error.status = response.status;
         error.data = data;
