@@ -314,47 +314,44 @@ window.DashboardView = {
     container.innerHTML = `
       <div class="dashboard-wrapper">
 
-        <!-- 1. TOP MOBILE-FRIENDLY PERIOD SELECTOR & ACTIONS -->
+        <!-- 1. TOP COMPACT PERIOD SELECTOR, MONTHLY EXPENSE SUMMARY & REFRESH -->
         <div class="dashboard-top-bar">
-          <div class="period-navigator">
-            <button
-              type="button"
-              class="btn-icon period-arrow ${!canGoPrev ? 'disabled' : ''}"
-              id="btn-prev-month"
-              title="${!canGoPrev ? `Account created in ${creationMonthLabel}. Cannot navigate to earlier months.` : 'Previous Month'}"
-              ${!canGoPrev ? 'disabled' : ''}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <polyline points="15 18 9 12 15 6"></polyline>
-              </svg>
-            </button>
-            <div class="period-current-badge">
-              <span class="period-month font-semibold">${currentMonthName}</span>
-              <span class="period-year font-mono">${this.selectedYear}</span>
+          <div class="dashboard-top-controls">
+            <div class="period-navigator">
+              <button
+                type="button"
+                class="btn-icon period-arrow ${!canGoPrev ? 'disabled' : ''}"
+                id="btn-prev-month"
+                title="${!canGoPrev ? `Account created in ${creationMonthLabel}. Cannot navigate to earlier months.` : 'Previous Month'}"
+                ${!canGoPrev ? 'disabled' : ''}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <div class="period-current-badge">
+                <span class="period-month font-semibold">${currentMonthName}</span>
+                <span class="period-year font-mono">${this.selectedYear}</span>
+              </div>
+              <button type="button" class="btn-icon period-arrow" id="btn-next-month" title="Next Month">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
             </div>
-            <button type="button" class="btn-icon period-arrow" id="btn-next-month" title="Next Month">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
-            </button>
-          </div>
 
-          <div class="dashboard-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-dashboard" title="Refresh Live Data">
+            <button type="button" class="btn btn-secondary btn-sm btn-refresh-compact" id="btn-refresh-dashboard" title="Refresh Live Data" aria-label="Refresh">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
               </svg>
-              <span>Refresh</span>
+              <span class="refresh-btn-label">Refresh</span>
             </button>
+          </div>
 
-            <button type="button" class="btn btn-primary btn-sm" id="btn-quick-add-trigger">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-              </svg>
-              <span>Add Expense</span>
-            </button>
+          <div class="period-expense-summary" title="Total expenses of ${currentMonthName} ${this.selectedYear}">
+            <span class="period-expense-label">Total expenses of this month</span>
+            <span class="period-expense-value font-mono text-danger">${window.AppUtils.formatCurrency(totalExpenses)}</span>
           </div>
         </div>
 
