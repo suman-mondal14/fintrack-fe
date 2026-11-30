@@ -14,6 +14,8 @@ window.DashboardView = {
   savingsTrendsViewMode: 'monthly', // 'monthly' | 'yearly'
   monthlySavingsData: null,
   yearlySavingsData: null,
+  prevYearDecSavings: null,
+  hasPrevYearDecData: false,
   currentMonthPlan: null,
   hasMonthPlan: false,
   summaryData: null,
@@ -30,6 +32,131 @@ window.DashboardView = {
   isAnalyzingScreenshot: false,
   extractedExpenseResult: null,
   activeEntryTab: 'upload', // 'upload' | 'manual'
+
+  getSavingsComparisonText(currentSavings) {
+    let hasPrevData = false;
+    let prevSavings = 0;
+
+    if (this.selectedMonth === 1) {
+      if (this.hasPrevYearDecData && this.prevYearDecSavings !== null) {
+        hasPrevData = true;
+        prevSavings = Number(this.prevYearDecSavings) || 0;
+      }
+    } else {
+      const prevEntry = (this.monthlySavingsData || []).find(
+        m => Number(m.monthIndex) === (this.selectedMonth - 1)
+      );
+      if (
+        prevEntry &&
+        !prevEntry.isBeforeCreation &&
+        (prevEntry.hasPlan || Number(prevEntry.income) > 0 || Number(prevEntry.expense) > 0)
+      ) {
+        hasPrevData = true;
+        prevSavings = Number(prevEntry.savings) || 0;
+      }
+    }
+
+    if (!hasPrevData) {
+      return { text: 'No previous month data', className: 'metric-compare-neutral' };
+    }
+
+    const diff = Number(currentSavings) - prevSavings;
+    if (Math.abs(diff) < 0.01) {
+      return { text: 'Same as previous month', className: 'metric-compare-neutral' };
+    }
+
+    if (prevSavings === 0) {
+      return diff > 0
+        ? { text: 'More than previous month', className: 'metric-compare-up' }
+        : { text: 'Less than previous month', className: 'metric-compare-down' };
+    }
+
+    const pct = Math.round((Math.abs(diff) / Math.abs(prevSavings)) * 100);
+    if (pct === 0) {
+      return { text: 'Same as previous month', className: 'metric-compare-neutral' };
+    }
+
+    return diff > 0
+      ? { text: `${pct}% more than prev month`, className: 'metric-compare-up' }
+      : { text: `${pct}% less than prev month`, className: 'metric-compare-down' };
+  },
+
+  getSavingsPerformanceText(savingsRate, totalIncome) {
+    const rate = Number(savingsRate) || 0;
+    const upArrow = '<path d="M16 12l-4-4-4 4M12 8v8"></path>';
+    const downArrow = '<path d="M8 12l4 4 4-4M12 8v8"></path>';
+    const flatLine = '<line x1="8" y1="12" x2="16" y2="12"></line>';
+
+    if (Number(totalIncome) <= 0) {
+      return {
+        text: 'No income set',
+        className: 'metric-compare-neutral',
+        valueColor: 'var(--text-muted)',
+        iconPath: flatLine,
+        iconBg: 'var(--bg-surface-subtle)',
+        iconColor: 'var(--text-muted)'
+      };
+    }
+
+    if (rate >= 40) {
+      return {
+        text: 'Excellent',
+        className: 'metric-compare-up',
+        valueColor: '#10b981',
+        iconPath: upArrow,
+        iconBg: 'var(--emerald-50)',
+        iconColor: 'var(--emerald-600)'
+      };
+    }
+    if (rate >= 25) {
+      return {
+        text: 'Good',
+        className: 'metric-compare-up',
+        valueColor: '#10b981',
+        iconPath: upArrow,
+        iconBg: 'var(--emerald-50)',
+        iconColor: 'var(--emerald-600)'
+      };
+    }
+    if (rate >= 15) {
+      return {
+        text: 'Average',
+        className: 'metric-rate-average',
+        valueColor: '#d97706',
+        iconPath: upArrow,
+        iconBg: 'var(--amber-50)',
+        iconColor: 'var(--amber-600)'
+      };
+    }
+    if (rate > 0) {
+      return {
+        text: 'Low',
+        className: 'metric-rate-low',
+        valueColor: '#ea580c',
+        iconPath: upArrow,
+        iconBg: 'var(--amber-50)',
+        iconColor: '#ea580c'
+      };
+    }
+    if (rate === 0) {
+      return {
+        text: 'Poor',
+        className: 'metric-compare-down',
+        valueColor: '#f43f5e',
+        iconPath: flatLine,
+        iconBg: 'var(--bg-surface-subtle)',
+        iconColor: 'var(--text-secondary)'
+      };
+    }
+    return {
+      text: 'Poor',
+      className: 'metric-compare-down',
+      valueColor: '#f43f5e',
+      iconPath: downArrow,
+      iconBg: 'var(--rose-50)',
+      iconColor: 'var(--rose-600)'
+    };
+  },
 
   getContainer() {
     if (!this.container) {
@@ -174,6 +301,27 @@ window.DashboardView = {
         const ysRes = await window.DashboardService.getSavingsByYear().catch(() => null);
         if (ysRes?.success) this.yearlySavingsData = ysRes.data || [];
       }
+
+      // Fetch previous year's December summary when viewing January (if account existed then)
+      this.prevYearDecSavings = null;
+      this.hasPrevYearDecData = false;
+      if (this.selectedMonth === 1) {
+        const canFetchPrevDec = !window.AuthService || window.AuthService.canNavigateToMonth(this.selectedYear - 1, 12);
+        if (canFetchPrevDec) {
+          const prevRes = await window.DashboardService.getSummary(this.selectedYear - 1, 12).catch(() => null);
+          if (prevRes?.success && prevRes.data) {
+            const d = prevRes.data;
+            const hasData = Boolean(
+              d.hasFinancialProfile ||
+              Number(d.transactionCount) > 0 ||
+              Number(d.totalMonthlyIncome) > 0 ||
+              Number(d.totalMonthlyExpenses) > 0
+            );
+            this.hasPrevYearDecData = hasData;
+            this.prevYearDecSavings = hasData ? (Number(d.totalSavings) || 0) : null;
+          }
+        }
+      }
     } catch (err) {
       console.warn('Dashboard data fetch note:', err.message);
     } finally {
@@ -202,11 +350,13 @@ window.DashboardView = {
     ];
     const currentMonthName = monthNames[this.selectedMonth - 1] || 'Current Month';
 
-    // Savings badge status
+    // Savings comparison vs previous month (Card 3)
     const isSurplus = totalSavings >= 0;
     const savingsColor = isSurplus ? '#10b981' : '#f43f5e';
-    const savingsBadgeClass = isSurplus ? 'badge-success' : 'badge-danger';
-    const savingsBadgeText = isSurplus ? `+ ₹${Math.abs(totalSavings).toLocaleString('en-IN')} Saved` : `- Over by ₹${Math.abs(totalSavings).toLocaleString('en-IN')}`;
+    const savingsCompare = this.getSavingsComparisonText(totalSavings);
+
+    // Savings Rate status label (Card 4)
+    const savingsPerf = this.getSavingsPerformanceText(savingsRate, totalIncome);
 
     // Detailed allocations from current month's financial plan
     const plan = this.currentMonthPlan;
@@ -422,26 +572,24 @@ window.DashboardView = {
             <div class="metric-tile-value" style="color: ${savingsColor};">
               ${window.AppUtils.formatCurrency(totalSavings)}
             </div>
-            <div class="metric-tile-subtext">
-              <span class="badge ${savingsBadgeClass}" style="font-size: 0.725rem;">${savingsBadgeText}</span>
-            </div>
+            <div class="metric-tile-subtext ${savingsCompare.className}">${savingsCompare.text}</div>
           </div>
 
           <!-- Card 4: Savings Rate Ring -->
           <div class="card metric-tile">
             <div class="metric-tile-header">
               <span class="metric-label">Savings Rate</span>
-              <div class="metric-icon-bubble rate">
+              <div class="metric-icon-bubble rate" style="background-color: ${savingsPerf.iconBg}; color: ${savingsPerf.iconColor};">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                   <circle cx="12" cy="12" r="10"></circle>
-                  <path d="M16 12l-4-4-4 4M12 8v8"></path>
+                  ${savingsPerf.iconPath}
                 </svg>
               </div>
             </div>
-            <div class="metric-tile-value font-mono" style="color: var(--primary-600);">
+            <div class="metric-tile-value font-mono" style="color: ${savingsPerf.valueColor};">
               ${savingsRate}%
             </div>
-            <div class="metric-tile-subtext">${savingsRate >= 20 ? '🌟 Excellent saving discipline' : '💡 Aim for 20%+ target'}</div>
+            <div class="metric-tile-subtext ${savingsPerf.className}">${savingsPerf.text}</div>
           </div>
 
           <!-- Card 5: Active Investments -->
