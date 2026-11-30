@@ -115,7 +115,28 @@ window.ExpenseService = {
       throw new Error('You must be signed in to update an expense.');
     }
 
-    return await window.ApiClient.put(`/expenses/${id}`, data);
+    if (!id) {
+      throw new Error('Missing transaction ID.');
+    }
+
+    if (!data.title || data.amount === undefined || isNaN(data.amount) || Number(data.amount) <= 0) {
+      throw new Error('Please provide a valid title and positive expense amount.');
+    }
+
+    const payload = {
+      title: String(data.title).trim(),
+      amount: Math.round(Number(data.amount) * 100) / 100,
+      category: data.category || 'Others',
+      type: data.type || 'Pocket Money',
+      paymentMethod: data.paymentMethod || 'UPI',
+      notes: (data.notes || data.note || '').trim()
+    };
+
+    if (data.date) {
+      payload.date = new Date(data.date).toISOString();
+    }
+
+    return await window.ApiClient.put(`/expenses/${id}`, payload);
   },
 
   /**

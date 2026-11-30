@@ -1009,13 +1009,6 @@ window.DashboardView = {
             </div>
             <div class="flex items-center gap-2">
               <span class="badge badge-purple" id="expense-count-badge">${this.expensesList.length} Records</span>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-inline-add-expense" style="gap: 0.35rem;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Add Expense</span>
-              </button>
             </div>
           </div>
 
@@ -1258,23 +1251,33 @@ window.DashboardView = {
                 <div class="txn-meta">
                   <div class="txn-title">${window.AppUtils.escapeHtml(exp.title)}</div>
                   <div class="txn-submeta">
-                    <span class="txn-type-chip ${typeClass}">${typeIcon} ${window.AppUtils.escapeHtml(type)}</span>
-                    <span class="txn-category-chip">${window.AppUtils.escapeHtml(category)}</span>
-                    <span class="txn-payment-chip">${window.AppUtils.escapeHtml(paymentMethod)}</span>
                     <span class="txn-date">${dateStr}</span>
                   </div>
-                  ${exp.notes ? `<div class="txn-note">${window.AppUtils.escapeHtml(exp.notes)}</div>` : ''}
                 </div>
               </div>
 
               <div class="txn-card-right">
                 <div class="txn-amount font-mono">- ${window.AppUtils.formatCurrency(exp.amount)}</div>
-                <button type="button" class="btn-icon delete-btn btn-delete-expense" data-id="${id}" title="Delete expense" aria-label="Delete">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                </button>
+                <div class="txn-card-actions">
+                  <button type="button" class="btn-icon view-btn btn-view-expense" data-id="${id}" title="View details" aria-label="View details">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                  </button>
+                  <button type="button" class="btn-icon edit-btn btn-edit-expense" data-id="${id}" title="Edit transaction" aria-label="Edit transaction">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+                  <button type="button" class="btn-icon delete-btn btn-delete-expense" data-id="${id}" title="Delete transaction" aria-label="Delete transaction">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </button>
+                </div>
               </div>
             </div>
           `;
@@ -1532,8 +1535,8 @@ window.DashboardView = {
       };
     }
 
-    // 7. Delete Expense (DELETE /api/expenses/:id)
-    this.bindDeleteButtons();
+    // 7. Edit & Delete Expense Actions
+    this.bindTransactionActionButtons();
 
     // 8. Search & Filters
     const searchInput = document.getElementById('expense-search-input');
@@ -1854,7 +1857,7 @@ window.DashboardView = {
         this.expensesList = res.expenses || [];
         if (listContainer) {
           listContainer.innerHTML = this.renderTransactionCards(this.expensesList);
-          this.bindDeleteButtons();
+          this.bindTransactionActionButtons();
         }
         if (badge) {
           badge.textContent = `${this.expensesList.length} Records`;
@@ -1866,25 +1869,516 @@ window.DashboardView = {
   },
 
   bindDeleteButtons() {
+    this.bindTransactionActionButtons();
+  },
+
+  bindTransactionActionButtons() {
     const container = this.getContainer();
     if (!container) return;
 
-    container.querySelectorAll('.btn-delete-expense').forEach(btn => {
-      btn.onclick = async () => {
+    container.querySelectorAll('.btn-view-expense').forEach(btn => {
+      btn.onclick = () => {
         const id = btn.getAttribute('data-id');
-        if (!id) return;
+        if (id) this.openViewTransactionModal(id);
+      };
+    });
 
-        if (confirm('Are you sure you want to delete this expense record?')) {
-          try {
-            await window.ExpenseService.deleteExpense(id);
-            window.Toast.show('Deleted', 'Expense deleted.', 'info');
-            await this.loadDashboardData();
-          } catch (err) {
-            console.error('Delete expense error:', err);
-            window.Toast.show('Error', err.message || 'Failed to delete expense.', 'error');
+    container.querySelectorAll('.btn-edit-expense').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-id');
+        if (id) this.openEditTransactionModal(id);
+      };
+    });
+
+    container.querySelectorAll('.btn-delete-expense').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute('data-id');
+        if (id) this.openDeleteConfirmationModal(id);
+      };
+    });
+  },
+
+  getModalRoot() {
+    let root = document.getElementById('fintrack-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'fintrack-modal-root';
+      document.body.appendChild(root);
+    }
+    return root;
+  },
+
+  closeTransactionModal() {
+    const root = document.getElementById('fintrack-modal-root');
+    if (root) {
+      root.innerHTML = '';
+    }
+    if (this._modalEscHandler) {
+      document.removeEventListener('keydown', this._modalEscHandler);
+      this._modalEscHandler = null;
+    }
+  },
+
+  formatDateForInput(dateValue) {
+    if (!dateValue) return window.AppUtils.getTodayDateString();
+    const d = new Date(dateValue);
+    if (isNaN(d.getTime())) return window.AppUtils.getTodayDateString();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  },
+
+  openViewTransactionModal(id) {
+    const expense = (this.expensesList || []).find(item => String(item._id || item.id) === String(id));
+    if (!expense) return;
+
+    const category = expense.category || 'Others';
+    const type = expense.type || 'Pocket Money';
+    const paymentMethod = expense.paymentMethod || 'UPI';
+    const dateStr = window.AppUtils.formatDate(expense.date);
+    const color = window.AppCharts ? window.AppCharts.getCategoryColor(category) : '#6366f1';
+
+    let typeClass = 'type-pocket';
+    let typeIcon = '👜';
+    if (type === 'Wish') {
+      typeClass = 'type-wish';
+      typeIcon = '✨';
+    } else if (type === 'EMI') {
+      typeClass = 'type-emi';
+      typeIcon = '🏦';
+    } else if (type === 'Investment') {
+      typeClass = 'type-inv';
+      typeIcon = '📈';
+    }
+
+    const root = this.getModalRoot();
+    root.innerHTML = `
+      <div class="ft-modal-backdrop" id="view-expense-modal" role="dialog" aria-modal="true" aria-labelledby="view-modal-title">
+        <div class="ft-modal-card ft-modal-compact">
+          <div class="ft-modal-header">
+            <div class="ft-modal-title-wrap">
+              <div class="ft-modal-icon view">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </div>
+              <div>
+                <h3 id="view-modal-title">Transaction Details</h3>
+                <p>${dateStr}</p>
+              </div>
+            </div>
+            <button type="button" class="btn-icon ft-modal-close" id="btn-close-view-modal" aria-label="Close">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="ft-modal-body">
+            <div class="ft-detail-hero">
+              <div class="ft-detail-title">${window.AppUtils.escapeHtml(expense.title || 'Expense')}</div>
+              <div class="ft-detail-amount font-mono">- ${window.AppUtils.formatCurrency(expense.amount)}</div>
+            </div>
+
+            <div class="ft-detail-grid">
+              <div class="ft-detail-item">
+                <span class="ft-detail-label">Category</span>
+                <span class="ft-detail-val">
+                  <span class="ft-detail-dot" style="background-color: ${color};"></span>
+                  ${window.AppUtils.escapeHtml(category)}
+                </span>
+              </div>
+
+              <div class="ft-detail-item">
+                <span class="ft-detail-label">Expense Type</span>
+                <span class="ft-detail-val">
+                  <span class="txn-type-chip ${typeClass}">${typeIcon} ${window.AppUtils.escapeHtml(type)}</span>
+                </span>
+              </div>
+
+              <div class="ft-detail-item">
+                <span class="ft-detail-label">Payment Method</span>
+                <span class="ft-detail-val font-mono">${window.AppUtils.escapeHtml(paymentMethod)}</span>
+              </div>
+
+              <div class="ft-detail-item">
+                <span class="ft-detail-label">Date</span>
+                <span class="ft-detail-val">${dateStr}</span>
+              </div>
+            </div>
+
+            <div class="ft-detail-note-box">
+              <span class="ft-detail-label">Notes</span>
+              <p class="ft-detail-note-text ${expense.notes ? '' : 'empty'}">
+                ${expense.notes ? window.AppUtils.escapeHtml(expense.notes) : 'No notes added for this transaction.'}
+              </p>
+            </div>
+          </div>
+
+          <div class="ft-modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-view-close">Close</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-view-to-edit">Edit</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const backdrop = document.getElementById('view-expense-modal');
+    const closeBtn = document.getElementById('btn-close-view-modal');
+    const footerCloseBtn = document.getElementById('btn-view-close');
+    const toEditBtn = document.getElementById('btn-view-to-edit');
+
+    if (closeBtn) closeBtn.onclick = () => this.closeTransactionModal();
+    if (footerCloseBtn) footerCloseBtn.onclick = () => this.closeTransactionModal();
+    if (toEditBtn) {
+      toEditBtn.onclick = () => {
+        this.closeTransactionModal();
+        this.openEditTransactionModal(id);
+      };
+    }
+    if (backdrop) {
+      backdrop.onclick = (e) => {
+        if (e.target === backdrop) this.closeTransactionModal();
+      };
+    }
+
+    this._modalEscHandler = (e) => {
+      if (e.key === 'Escape') this.closeTransactionModal();
+    };
+    document.addEventListener('keydown', this._modalEscHandler);
+  },
+
+  openEditTransactionModal(id) {
+    const expense = (this.expensesList || []).find(item => String(item._id || item.id) === String(id));
+    if (!expense) return;
+
+    const categoryOptions = [
+      { value: 'Groceries', label: 'Groceries & Daily Essentials' },
+      { value: 'Food & Dining', label: 'Food & Dining' },
+      { value: 'Entertainment', label: 'Entertainment & OTT' },
+      { value: 'Shopping', label: 'Shopping & Lifestyle' },
+      { value: 'Bills & Utilities', label: 'Bills & Utilities' },
+      { value: 'Transport', label: 'Transport & Fuel' },
+      { value: 'Health', label: 'Health & Medical' },
+      { value: 'Education', label: 'Education & Learning' },
+      { value: 'Personal', label: 'Personal / P2P Transfer' },
+      { value: 'Others', label: 'Others' }
+    ];
+    const currentCategory = expense.category || 'Others';
+    if (!categoryOptions.some(opt => opt.value === currentCategory)) {
+      categoryOptions.push({ value: currentCategory, label: currentCategory });
+    }
+
+    const paymentOptions = [
+      { value: 'UPI', label: 'UPI (GPay / PhonePe / Paytm)' },
+      { value: 'Cash', label: 'Cash' },
+      { value: 'Credit Card', label: 'Credit Card' },
+      { value: 'Debit Card', label: 'Debit Card' },
+      { value: 'Net Banking', label: 'Net Banking' },
+      { value: 'Others', label: 'Others' }
+    ];
+    const currentPayment = expense.paymentMethod || 'UPI';
+    if (!paymentOptions.some(opt => opt.value === currentPayment)) {
+      paymentOptions.push({ value: currentPayment, label: currentPayment });
+    }
+
+    const typeOptions = [
+      { value: 'Pocket Money', label: '👜 Pocket Money' },
+      { value: 'Wish', label: '✨ Wish' },
+      { value: 'EMI', label: '🏦 EMI' },
+      { value: 'Investment', label: '📈 Investment' }
+    ];
+    const currentType = expense.type || 'Pocket Money';
+    const formattedDate = this.formatDateForInput(expense.date);
+
+    const root = this.getModalRoot();
+    root.innerHTML = `
+      <div class="ft-modal-backdrop" id="edit-expense-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+        <div class="ft-modal-card ft-modal-compact">
+          <div class="ft-modal-header">
+            <div class="ft-modal-title-wrap">
+              <div class="ft-modal-icon edit">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 id="edit-modal-title">Edit Transaction</h3>
+                <p>Update details & save</p>
+              </div>
+            </div>
+            <button type="button" class="btn-icon ft-modal-close" id="btn-close-edit-modal" aria-label="Close">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <form id="edit-expense-form">
+            <div class="ft-modal-body">
+              <div class="form-group">
+                <label class="form-label" for="edit-expense-title">Expense Title / Description *</label>
+                <input
+                  type="text"
+                  id="edit-expense-title"
+                  name="title"
+                  class="form-input"
+                  value="${window.AppUtils.escapeHtml(expense.title || '')}"
+                  maxlength="100"
+                  required
+                />
+              </div>
+
+              <div class="ft-modal-grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="edit-expense-amount">Amount (₹) *</label>
+                  <div class="input-affix-wrapper">
+                    <span class="affix-prefix">₹</span>
+                    <input
+                      type="number"
+                      id="edit-expense-amount"
+                      name="amount"
+                      class="form-input font-mono font-semibold"
+                      value="${Number(expense.amount) || 0}"
+                      min="0.01"
+                      step="any"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="edit-expense-date">Date *</label>
+                  <input
+                    type="date"
+                    id="edit-expense-date"
+                    name="date"
+                    class="form-input"
+                    value="${formattedDate}"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="ft-modal-grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="edit-expense-category">Category *</label>
+                  <select id="edit-expense-category" name="category" class="form-select">
+                    ${categoryOptions.map(opt => `
+                      <option value="${window.AppUtils.escapeHtml(opt.value)}" ${opt.value === currentCategory ? 'selected' : ''}>
+                        ${window.AppUtils.escapeHtml(opt.label)}
+                      </option>
+                    `).join('')}
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="edit-expense-type">Expense Type *</label>
+                  <select id="edit-expense-type" name="type" class="form-select font-semibold">
+                    ${typeOptions.map(opt => `
+                      <option value="${window.AppUtils.escapeHtml(opt.value)}" ${opt.value === currentType ? 'selected' : ''}>
+                        ${window.AppUtils.escapeHtml(opt.label)}
+                      </option>
+                    `).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="ft-modal-grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="edit-expense-payment">Payment Method *</label>
+                  <select id="edit-expense-payment" name="paymentMethod" class="form-select">
+                    ${paymentOptions.map(opt => `
+                      <option value="${window.AppUtils.escapeHtml(opt.value)}" ${opt.value === currentPayment ? 'selected' : ''}>
+                        ${window.AppUtils.escapeHtml(opt.label)}
+                      </option>
+                    `).join('')}
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="edit-expense-notes">Notes (Optional)</label>
+                  <input
+                    type="text"
+                    id="edit-expense-notes"
+                    name="notes"
+                    class="form-input"
+                    value="${window.AppUtils.escapeHtml(expense.notes || '')}"
+                    maxlength="250"
+                    placeholder="Add a note or store detail"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="ft-modal-footer">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-edit-modal">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-save-edit-expense">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const backdrop = document.getElementById('edit-expense-modal');
+    const closeBtn = document.getElementById('btn-close-edit-modal');
+    const cancelBtn = document.getElementById('btn-cancel-edit-modal');
+    const form = document.getElementById('edit-expense-form');
+    const saveBtn = document.getElementById('btn-save-edit-expense');
+
+    if (closeBtn) closeBtn.onclick = () => this.closeTransactionModal();
+    if (cancelBtn) cancelBtn.onclick = () => this.closeTransactionModal();
+    if (backdrop) {
+      backdrop.onclick = (e) => {
+        if (e.target === backdrop) this.closeTransactionModal();
+      };
+    }
+
+    this._modalEscHandler = (e) => {
+      if (e.key === 'Escape') this.closeTransactionModal();
+    };
+    document.addEventListener('keydown', this._modalEscHandler);
+
+    if (form) {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const title = form.elements['title'].value.trim();
+        const amount = parseFloat(form.elements['amount'].value);
+        const category = form.elements['category'].value;
+        const type = form.elements['type'].value;
+        const paymentMethod = form.elements['paymentMethod'].value;
+        const date = form.elements['date'].value;
+        const notes = form.elements['notes'].value.trim();
+
+        if (!title || isNaN(amount) || amount <= 0) {
+          window.Toast.show('Invalid Input', 'Please provide a valid title and positive amount.', 'warning');
+          return;
+        }
+
+        try {
+          if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+          }
+
+          await window.ExpenseService.updateExpense(id, {
+            title,
+            amount,
+            category,
+            type,
+            paymentMethod,
+            date,
+            notes
+          });
+
+          this.closeTransactionModal();
+          window.Toast.show('Transaction Updated!', `Updated ${title} (${window.AppUtils.formatCurrency(amount)}).`, 'success');
+          await this.loadDashboardData();
+        } catch (err) {
+          console.error('Update expense error:', err);
+          window.Toast.show('Update Failed', err.message || 'Failed to update transaction.', 'error');
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save Changes';
           }
         }
       };
-    });
+    }
+  },
+
+  openDeleteConfirmationModal(id) {
+    const expense = (this.expensesList || []).find(item => String(item._id || item.id) === String(id));
+    const title = expense?.title || 'this transaction';
+    const amount = Number(expense?.amount) || 0;
+    const dateLabel = expense?.date ? window.AppUtils.formatDate(expense.date) : '';
+
+    const root = this.getModalRoot();
+    root.innerHTML = `
+      <div class="ft-modal-backdrop" id="delete-expense-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+        <div class="ft-modal-card ft-modal-confirm">
+          <div class="ft-modal-header">
+            <div class="ft-modal-title-wrap">
+              <div class="ft-modal-icon danger">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div>
+                <h3 id="delete-modal-title">Delete Transaction?</h3>
+                <p>This action cannot be undone</p>
+              </div>
+            </div>
+            <button type="button" class="btn-icon ft-modal-close" id="btn-close-delete-modal" aria-label="Close">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="ft-modal-body">
+            <div class="ft-delete-preview">
+              <div class="ft-delete-preview-info">
+                <span class="ft-delete-preview-title">${window.AppUtils.escapeHtml(title)}</span>
+                ${dateLabel ? `<span class="ft-delete-preview-date">${dateLabel}</span>` : ''}
+              </div>
+              <span class="ft-delete-preview-amount font-mono">- ${window.AppUtils.formatCurrency(amount)}</span>
+            </div>
+            <p class="ft-delete-warning-text">
+              Deleting this record will permanently remove it and recalculate your monthly totals and charts.
+            </p>
+          </div>
+
+          <div class="ft-modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-delete-modal">Cancel</button>
+            <button type="button" class="btn btn-danger-premium btn-sm" id="btn-confirm-delete-expense">Yes, Delete</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const backdrop = document.getElementById('delete-expense-modal');
+    const closeBtn = document.getElementById('btn-close-delete-modal');
+    const cancelBtn = document.getElementById('btn-cancel-delete-modal');
+    const confirmBtn = document.getElementById('btn-confirm-delete-expense');
+
+    if (closeBtn) closeBtn.onclick = () => this.closeTransactionModal();
+    if (cancelBtn) cancelBtn.onclick = () => this.closeTransactionModal();
+    if (backdrop) {
+      backdrop.onclick = (e) => {
+        if (e.target === backdrop) this.closeTransactionModal();
+      };
+    }
+
+    this._modalEscHandler = (e) => {
+      if (e.key === 'Escape') this.closeTransactionModal();
+    };
+    document.addEventListener('keydown', this._modalEscHandler);
+
+    if (confirmBtn) {
+      confirmBtn.onclick = async () => {
+        try {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Deleting...';
+
+          await window.ExpenseService.deleteExpense(id);
+          this.closeTransactionModal();
+          window.Toast.show('Deleted', 'Expense deleted.', 'info');
+          await this.loadDashboardData();
+        } catch (err) {
+          console.error('Delete expense error:', err);
+          window.Toast.show('Error', err.message || 'Failed to delete expense.', 'error');
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = 'Yes, Delete';
+        }
+      };
+    }
   }
 };
