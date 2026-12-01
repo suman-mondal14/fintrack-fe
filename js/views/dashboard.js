@@ -783,21 +783,29 @@ window.DashboardView = {
               </div>
             </div>
             <div class="metric-tile-value-row">
-              <div
-                id="salary-value-display"
-                class="metric-tile-value text-success ${this.isSalaryVisible ? '' : 'salary-masked'}"
-              >
-                ${this.isSalaryVisible ? window.AppUtils.formatCurrency(totalIncome) : '₹XXXXX'}
-              </div>
-              <button
-                type="button"
-                class="btn-icon btn-salary-eye"
-                id="btn-toggle-salary-visibility"
-                title="${this.isSalaryVisible ? 'Hide salary' : 'Show salary'}"
-                aria-label="${this.isSalaryVisible ? 'Hide salary' : 'Show salary'}"
-              >
-                ${this.getSalaryEyeSvg(this.isSalaryVisible)}
-              </button>
+              ${(() => {
+                const hasSalaryEntered = Number(totalIncome) > 0;
+                const isMasked = hasSalaryEntered && !this.isSalaryVisible;
+                return `
+                  <div
+                    id="salary-value-display"
+                    class="metric-tile-value text-success ${isMasked ? 'salary-masked' : ''}"
+                  >
+                    ${isMasked ? '₹XXXXX' : window.AppUtils.formatCurrency(totalIncome)}
+                  </div>
+                  ${hasSalaryEntered ? `
+                    <button
+                      type="button"
+                      class="btn-icon btn-salary-eye"
+                      id="btn-toggle-salary-visibility"
+                      title="${this.isSalaryVisible ? 'Hide salary' : 'Show salary'}"
+                      aria-label="${this.isSalaryVisible ? 'Hide salary' : 'Show salary'}"
+                    >
+                      ${this.getSalaryEyeSvg(this.isSalaryVisible)}
+                    </button>
+                  ` : ''}
+                `;
+              })()}
             </div>
             <div class="metric-tile-subtext">Total monthly earnings</div>
           </div>
@@ -2911,13 +2919,16 @@ window.DashboardView = {
     const valueEl = document.getElementById('salary-value-display');
     const btnEl = document.getElementById('btn-toggle-salary-visibility');
     const totalIncome = Number(this.summaryData?.totalMonthlyIncome) || 0;
+    const hasSalaryEntered = totalIncome > 0;
+    const isMasked = hasSalaryEntered && !this.isSalaryVisible;
 
     if (valueEl) {
-      valueEl.textContent = this.isSalaryVisible ? window.AppUtils.formatCurrency(totalIncome) : '₹XXXXX';
-      valueEl.classList.toggle('salary-masked', !this.isSalaryVisible);
+      valueEl.textContent = isMasked ? '₹XXXXX' : window.AppUtils.formatCurrency(totalIncome);
+      valueEl.classList.toggle('salary-masked', isMasked);
     }
 
     if (btnEl) {
+      btnEl.classList.toggle('hidden', !hasSalaryEntered);
       btnEl.innerHTML = this.getSalaryEyeSvg(this.isSalaryVisible);
       btnEl.title = this.isSalaryVisible ? 'Hide salary' : 'Show salary';
       btnEl.setAttribute('aria-label', this.isSalaryVisible ? 'Hide salary' : 'Show salary');

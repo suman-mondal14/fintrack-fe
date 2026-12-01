@@ -10,6 +10,7 @@ window.ProfileView = {
   selectedMonth: new Date().getMonth() + 1, // 1-12
   hasPlanForSelectedMonth: false,
   hasPriorPlanForSelectedMonth: false,
+  savedMonthIncome: 0,
   currentMonthIncome: 0,
   currentMonthPocketMoney: 0,
   tempEmis: [],
@@ -59,6 +60,7 @@ window.ProfileView = {
     this.selectedMonth = now.getMonth() + 1;
     this.hasPlanForSelectedMonth = false;
     this.hasPriorPlanForSelectedMonth = false;
+    this.savedMonthIncome = 0;
     this.currentMonthIncome = 0;
     this.currentMonthPocketMoney = 0;
     this.tempEmis = [];
@@ -137,9 +139,11 @@ window.ProfileView = {
 
       if (planRes && planRes.hasProfile && planRes.profile) {
         const p = planRes.profile;
+        const loadedIncome = Number(p.monthlyIncome) || 0;
         this.hasPlanForSelectedMonth = true;
         this.hasPriorPlanForSelectedMonth = false;
-        this.currentMonthIncome = Number(p.monthlyIncome) || 0;
+        this.savedMonthIncome = loadedIncome;
+        this.currentMonthIncome = loadedIncome;
         this.currentMonthPocketMoney = Number(p.pocketMoneyAllocation) || 0;
         this.tempEmis = Array.isArray(p.emis) ? JSON.parse(JSON.stringify(p.emis)) : [];
         this.tempInvestments = Array.isArray(p.investments) ? JSON.parse(JSON.stringify(p.investments)) : [];
@@ -147,6 +151,7 @@ window.ProfileView = {
       } else {
         // No plan yet configured for this specific month
         this.hasPlanForSelectedMonth = false;
+        this.savedMonthIncome = 0;
         this.currentMonthIncome = 0;
         this.currentMonthPocketMoney = 0;
         this.tempEmis = [];
@@ -432,6 +437,8 @@ window.ProfileView = {
     const monthLabel = this.getSelectedMonthLabel();
 
     const canCopyFromPriorPlan = !this.hasPlanForSelectedMonth && !isPast && this.hasPriorPlanForSelectedMonth;
+    const hasSalaryConfigured = Number(this.savedMonthIncome) > 0;
+    const isSalaryLocked = hasSalaryConfigured && !this.isSalaryUnlocked;
 
     // Account creation date restriction & joined label
     const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
@@ -647,11 +654,11 @@ window.ProfileView = {
                   <span class="badge badge-primary">Section B</span>
                 </div>
 
-                <div id="profile-salary-wrap" class="salary-privacy-wrap ${this.isSalaryUnlocked ? '' : 'is-locked'}">
+                <div id="profile-salary-wrap" class="salary-privacy-wrap ${isSalaryLocked ? 'is-locked' : ''}">
                   <div
                     id="profile-salary-content"
-                    class="salary-privacy-content ${this.isSalaryUnlocked ? '' : 'is-locked'}"
-                    ${this.isSalaryUnlocked ? '' : 'aria-hidden="true"'}
+                    class="salary-privacy-content ${isSalaryLocked ? 'is-locked' : ''}"
+                    ${isSalaryLocked ? 'aria-hidden="true"' : ''}
                   >
                     <div class="form-group" style="margin-bottom: 0;">
                       <label class="form-label" for="profile-income">
@@ -661,7 +668,7 @@ window.ProfileView = {
                         <div class="input-affix-wrapper">
                           <span class="affix-prefix">₹</span>
                           <input
-                            type="${this.isSalaryUnlocked ? 'number' : 'password'}"
+                            type="${isSalaryLocked ? 'password' : 'number'}"
                             id="profile-income"
                             name="monthlyIncome"
                             class="form-input font-mono font-semibold"
@@ -670,14 +677,14 @@ window.ProfileView = {
                             step="any"
                             placeholder="0"
                             required
-                            ${!this.isSalaryUnlocked ? 'tabindex="-1" aria-hidden="true"' : ''}
+                            ${isSalaryLocked ? 'tabindex="-1" aria-hidden="true"' : ''}
                             ${isPast ? 'disabled readonly' : ''}
                           />
                         </div>
                         <button
                           type="button"
                           id="btn-lock-profile-salary"
-                          class="btn btn-secondary btn-salary-lock ${this.isSalaryUnlocked ? '' : 'hidden'}"
+                          class="btn btn-secondary btn-salary-lock ${(hasSalaryConfigured && !isSalaryLocked) ? '' : 'hidden'}"
                           title="Hide Salary"
                           aria-label="Hide Salary"
                         >
@@ -688,7 +695,7 @@ window.ProfileView = {
                     </div>
                   </div>
 
-                  <div id="profile-salary-unlock-overlay" class="salary-unlock-overlay ${this.isSalaryUnlocked ? 'hidden' : ''}">
+                  <div id="profile-salary-unlock-overlay" class="salary-unlock-overlay ${isSalaryLocked ? '' : 'hidden'}">
                     <p class="salary-unlock-hint">Salary details are hidden for privacy</p>
                     <button type="button" id="btn-unlock-profile-salary" class="btn btn-primary btn-sm">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -1397,8 +1404,12 @@ window.ProfileView = {
         });
 
         this.hasPlanForSelectedMonth = true;
+        this.savedMonthIncome = monthlyIncome;
         this.currentMonthIncome = monthlyIncome;
         this.currentMonthPocketMoney = pocketMoneyAllocation;
+        if (monthlyIncome > 0) {
+          this.isSalaryUnlocked = false;
+        }
 
         if (window.TransactionEntryView) {
           window.TransactionEntryView.hasConfiguredPlan = null;
@@ -1477,24 +1488,27 @@ window.ProfileView = {
     const lockBtn = document.getElementById('btn-lock-profile-salary');
     const incomeInput = document.getElementById('profile-income');
 
-    if (wrap) wrap.classList.toggle('is-locked', !this.isSalaryUnlocked);
+    const hasSalaryConfigured = Number(this.savedMonthIncome) > 0;
+    const isSalaryLocked = hasSalaryConfigured && !this.isSalaryUnlocked;
+
+    if (wrap) wrap.classList.toggle('is-locked', isSalaryLocked);
     if (content) {
-      content.classList.toggle('is-locked', !this.isSalaryUnlocked);
-      if (this.isSalaryUnlocked) {
+      content.classList.toggle('is-locked', isSalaryLocked);
+      if (!isSalaryLocked) {
         content.removeAttribute('aria-hidden');
       } else {
         content.setAttribute('aria-hidden', 'true');
       }
     }
-    if (overlay) overlay.classList.toggle('hidden', this.isSalaryUnlocked);
-    if (lockBtn) lockBtn.classList.toggle('hidden', !this.isSalaryUnlocked);
+    if (overlay) overlay.classList.toggle('hidden', !isSalaryLocked);
+    if (lockBtn) lockBtn.classList.toggle('hidden', !hasSalaryConfigured || isSalaryLocked);
 
     if (incomeInput) {
-      incomeInput.type = this.isSalaryUnlocked ? 'number' : 'password';
-      if (this.isSalaryUnlocked) {
+      incomeInput.type = isSalaryLocked ? 'password' : 'number';
+      if (!isSalaryLocked) {
         incomeInput.removeAttribute('tabindex');
         incomeInput.removeAttribute('aria-hidden');
-        if (!incomeInput.disabled) {
+        if (!incomeInput.disabled && hasSalaryConfigured) {
           incomeInput.focus();
         }
       } else {
