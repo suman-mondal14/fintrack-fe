@@ -54,23 +54,24 @@ window.TransactionEntryView = {
             </div>
           </div>
 
+          <!-- 5-SECOND SUCCESS NOTIFICATION BANNER (shared across AI Screenshot & Manual Form) -->
+          <div class="upload-success-toast hidden" id="page-upload-success-toast">
+            <div class="success-toast-content">
+              <div class="success-icon-mini">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+              <div class="success-toast-text">
+                <strong id="page-success-toast-title">Expense Added Successfully!</strong>
+                <span id="page-success-toast-details">Expense saved</span>
+              </div>
+            </div>
+            <span class="success-toast-badge" id="page-success-toast-badge">5s</span>
+          </div>
+
           <!-- PANEL 1: AI SCREENSHOT QUICK UPLOAD -->
           <div id="page-panel-screenshot-upload" class="expense-panel ${this.activeEntryTab === 'upload' ? '' : 'hidden'}">
-            <!-- 5-SECOND SUCCESS NOTIFICATION BANNER -->
-            <div class="upload-success-toast hidden" id="page-upload-success-toast">
-              <div class="success-toast-content">
-                <div class="success-icon-mini">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </div>
-                <div class="success-toast-text">
-                  <strong id="page-success-toast-title">Expense Added Successfully!</strong>
-                  <span id="page-success-toast-details">Expense saved</span>
-                </div>
-              </div>
-              <span class="success-toast-badge" id="page-success-toast-badge">5s</span>
-            </div>
 
             <div class="screenshot-dropzone" id="page-screenshot-dropzone">
               <input
@@ -325,7 +326,18 @@ window.TransactionEntryView = {
             notes
           });
 
-          window.Toast.show('Expense Saved!', `Recorded ${window.AppUtils.formatCurrency(amount)} (${type}) for ${title}.`, 'success');
+          // Show 5-second success notification banner & toast (same flow as screenshot upload)
+          this.showTemporarySuccess(
+            'Expense Added Successfully!',
+            `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title}.`
+          );
+
+          window.Toast.show(
+            'Expense Saved!',
+            `Recorded ${window.AppUtils.formatCurrency(amount)} for ${title}.`,
+            'success',
+            5000
+          );
 
           // Reset form
           expenseForm.reset();
@@ -336,11 +348,6 @@ window.TransactionEntryView = {
           if (window.DashboardView && window.DashboardView.loadDashboardData) {
             window.DashboardView.loadDashboardData().catch(() => {});
           }
-
-          // Offer quick jump or stay
-          setTimeout(() => {
-            window.AppNavigation.navigate('dashboard');
-          }, 800);
         } catch (err) {
           console.error('Create Expense Error:', err);
           window.Toast.show('Error', err.message || 'Failed to save expense. Please try again.', 'error');
