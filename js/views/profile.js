@@ -43,6 +43,13 @@ window.ProfileView = {
     return this.selectedYear === now.getFullYear() && this.selectedMonth === (now.getMonth() + 1);
   },
 
+  isPastMonth() {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth() + 1;
+    return this.selectedYear < curY || (this.selectedYear === curY && this.selectedMonth < curM);
+  },
+
   reset() {
     const now = new Date();
     this.selectedYear = now.getFullYear();
@@ -186,6 +193,11 @@ window.ProfileView = {
    * Copy financial structure from previous month or latest configured plan
    */
   async copyFromPreviousMonth() {
+    if (this.isPastMonth()) {
+      window.Toast.show('Past Month Restricted', 'Plans can only be configured for the current and upcoming months.', 'warning');
+      return;
+    }
+
     try {
       window.Toast.show('Searching Prior Plans...', 'Looking up your recent financial plan...', 'info', 1500);
 
@@ -251,6 +263,7 @@ window.ProfileView = {
     const unallocated = income - totalCommitted;
 
     const isCurrent = this.isCurrentMonth();
+    const isPast = this.isPastMonth();
     const monthLabel = this.getSelectedMonthLabel();
 
     // Account creation date restriction
@@ -279,14 +292,18 @@ window.ProfileView = {
               </svg>
               Sign Out
             </button>
-            <button type="button" id="btn-save-profile-top" class="btn btn-primary btn-sm">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                <polyline points="7 3 7 8 15 8"></polyline>
-              </svg>
-              Save Plan
-            </button>
+            ${isPast ? `
+              <span class="badge badge-secondary">Past Month (Read-Only)</span>
+            ` : `
+              <button type="button" id="btn-save-profile-top" class="btn btn-primary btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                  <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                Save Plan
+              </button>
+            `}
           </div>
         </div>
 
@@ -335,7 +352,7 @@ window.ProfileView = {
               </button>
             ` : ''}
 
-            ${!this.hasPlanForSelectedMonth ? `
+            ${!this.hasPlanForSelectedMonth && !isPast ? `
               <button type="button" class="btn btn-secondary btn-sm btn-copy-plan" id="btn-copy-prev-plan" title="Copy income, EMIs & investments from earlier month">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -346,6 +363,19 @@ window.ProfileView = {
             ` : ''}
           </div>
         </div>
+
+        ${isPast ? `
+          <div class="auth-alert" style="background-color: var(--amber-50); border: 1px solid rgba(217, 119, 6, 0.25); color: #92400e; margin-bottom: 1rem;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0;">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <div>
+              <strong>Past Month (Read-Only):</strong> Financial plans can only be configured for the current and upcoming months.
+            </div>
+          </div>
+        ` : ''}
 
         <form id="profile-form">
           <div class="profile-layout-grid">
@@ -452,6 +482,7 @@ window.ProfileView = {
                       step="100"
                       placeholder="0"
                       required
+                      ${isPast ? 'disabled readonly' : ''}
                     />
                   </div>
                 </div>
@@ -463,13 +494,15 @@ window.ProfileView = {
                       <h4>Fixed Monthly EMIs</h4>
                       <p>Title, Amount (₹) and Due Date</p>
                     </div>
-                    <button type="button" id="btn-add-emi-row" class="btn btn-secondary btn-sm">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                      </svg>
-                      Add EMI
-                    </button>
+                    ${!isPast ? `
+                      <button type="button" id="btn-add-emi-row" class="btn btn-secondary btn-sm">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <line x1="12" y1="5" x2="12" y2="19"></line>
+                          <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        Add EMI
+                      </button>
+                    ` : ''}
                   </div>
 
                   <div id="emi-rows-container" class="plan-list-wrapper">
@@ -517,6 +550,7 @@ window.ProfileView = {
                       step="100"
                       placeholder="0"
                       required
+                      ${isPast ? 'disabled readonly' : ''}
                     />
                   </div>
                 </div>
@@ -528,13 +562,15 @@ window.ProfileView = {
                       <h4>Wish Expenses (Amazon, Flipkart, Wishlist)</h4>
                       <p>Title, Estimated Amount (₹) and Priority</p>
                     </div>
-                    <button type="button" id="btn-add-wish-row" class="btn btn-secondary btn-sm">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                      </svg>
-                      Add Wish Item
-                    </button>
+                    ${!isPast ? `
+                      <button type="button" id="btn-add-wish-row" class="btn btn-secondary btn-sm">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <line x1="12" y1="5" x2="12" y2="19"></line>
+                          <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        Add Wish Item
+                      </button>
+                    ` : ''}
                   </div>
 
                   <div id="wish-rows-container" class="plan-list-wrapper">
@@ -568,13 +604,15 @@ window.ProfileView = {
                     <h4>Investments & Recurring Deposits</h4>
                     <p>Post Office, Mutual Funds, Bank RD, Stocks, Chit Funds, PPF</p>
                   </div>
-                  <button type="button" id="btn-add-inv-row" class="btn btn-secondary btn-sm">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <line x1="12" y1="5" x2="12" y2="19"></line>
-                      <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    Add Investment / Plan
-                  </button>
+                  ${!isPast ? `
+                    <button type="button" id="btn-add-inv-row" class="btn btn-secondary btn-sm">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                      </svg>
+                      Add Investment / Plan
+                    </button>
+                  ` : ''}
                 </div>
 
                 <div id="inv-rows-container" class="plan-list-wrapper">
@@ -634,14 +672,20 @@ window.ProfileView = {
                   : '⚠️ Total commitments exceed monthly income. Please adjust your allocations.'}
               </p>
 
-              <button type="submit" id="btn-save-profile-bottom" class="btn btn-primary" style="width: 100%; margin-top: 1.5rem; justify-content: center;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                  <polyline points="7 3 7 8 15 8"></polyline>
-                </svg>
-                Save Plan for ${monthLabel}
-              </button>
+              ${isPast ? `
+                <div class="btn btn-secondary" style="width: 100%; margin-top: 1.5rem; justify-content: center; opacity: 0.7; cursor: not-allowed;">
+                  Past Month (Read-Only)
+                </div>
+              ` : `
+                <button type="submit" id="btn-save-profile-bottom" class="btn btn-primary" style="width: 100%; margin-top: 1.5rem; justify-content: center;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                  </svg>
+                  Save Plan for ${monthLabel}
+                </button>
+              `}
             </div>
           </div>
         </form>
@@ -668,6 +712,7 @@ window.ProfileView = {
   // ---------------- Dynamic Add Actions ---------------- //
 
   addEmiRow() {
+    if (this.isPastMonth()) return;
     this.syncTempArraysFromDom();
     this.tempEmis.push({ title: '', amount: 0, dueDate: '5th of month' });
     const emiContainer = document.getElementById('emi-rows-container');
@@ -682,6 +727,7 @@ window.ProfileView = {
   },
 
   addWishRow() {
+    if (this.isPastMonth()) return;
     this.syncTempArraysFromDom();
     this.tempWishExpenses.push({ title: '', estimatedAmount: 0, priority: 'Medium' });
     const wishContainer = document.getElementById('wish-rows-container');
@@ -696,6 +742,7 @@ window.ProfileView = {
   },
 
   addInvestmentRow() {
+    if (this.isPastMonth()) return;
     this.syncTempArraysFromDom();
     this.tempInvestments.push({ title: '', amount: 0, frequency: 'Monthly' });
     const invContainer = document.getElementById('inv-rows-container');
@@ -712,9 +759,10 @@ window.ProfileView = {
   // ---------------- Subdocument Row Renderers with Empty States ---------------- //
 
   renderEmiRows() {
+    const isPast = this.isPastMonth();
     if (!this.tempEmis || this.tempEmis.length === 0) {
       return `
-        <div class="empty-plan-card btn-trigger-add-emi" title="Click to add your first EMI">
+        <div class="empty-plan-card ${isPast ? '' : 'btn-trigger-add-emi'}" title="${isPast ? 'Past month is read-only' : 'Click to add your first EMI'}">
           <div class="empty-plan-content">
             <div class="empty-plan-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -724,7 +772,7 @@ window.ProfileView = {
             </div>
             <div class="empty-plan-text">
               <h5>No Fixed EMIs Added</h5>
-              <p>No loans or fixed monthly commitments saved for this month. Click "+ Add EMI" above to add one.</p>
+              <p>${isPast ? 'No EMIs were configured for this past month.' : 'No loans or fixed monthly commitments saved for this month. Click "+ Add EMI" above to add one.'}</p>
             </div>
           </div>
         </div>
@@ -739,6 +787,7 @@ window.ProfileView = {
           value="${window.AppUtils.escapeHtml(emi.title || '')}"
           placeholder="e.g. Car / Education Loan"
           required
+          ${isPast ? 'disabled readonly' : ''}
         />
         <div class="input-affix-wrapper col-amount">
           <span class="affix-prefix">₹</span>
@@ -750,6 +799,7 @@ window.ProfileView = {
             step="100"
             placeholder="0"
             required
+            ${isPast ? 'disabled readonly' : ''}
           />
         </div>
         <input
@@ -758,21 +808,25 @@ window.ProfileView = {
           value="${window.AppUtils.escapeHtml(emi.dueDate || '5th of month')}"
           placeholder="Due date (e.g. 5th)"
           required
+          ${isPast ? 'disabled readonly' : ''}
         />
-        <button type="button" class="btn-icon delete-btn col-delete btn-remove-emi" data-index="${index}" title="Remove EMI">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-          </svg>
-        </button>
+        ${isPast ? '' : `
+          <button type="button" class="btn-icon delete-btn col-delete btn-remove-emi" data-index="${index}" title="Remove EMI">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
+        `}
       </div>
     `).join('');
   },
 
   renderWishRows() {
+    const isPast = this.isPastMonth();
     if (!this.tempWishExpenses || this.tempWishExpenses.length === 0) {
       return `
-        <div class="empty-plan-card btn-trigger-add-wish" title="Click to add a wish purchase">
+        <div class="empty-plan-card ${isPast ? '' : 'btn-trigger-add-wish'}" title="${isPast ? 'Past month is read-only' : 'Click to add a wish purchase'}">
           <div class="empty-plan-content">
             <div class="empty-plan-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -783,7 +837,7 @@ window.ProfileView = {
             </div>
             <div class="empty-plan-text">
               <h5>No Wish Expenses Added</h5>
-              <p>Plan shopping from Amazon, Flipkart or upcoming wishlist purchases. Click "+ Add Wish Item" above to add one.</p>
+              <p>${isPast ? 'No wish expenses were configured for this past month.' : 'Plan shopping from Amazon, Flipkart or upcoming wishlist purchases. Click "+ Add Wish Item" above to add one.'}</p>
             </div>
           </div>
         </div>
@@ -798,6 +852,7 @@ window.ProfileView = {
           value="${window.AppUtils.escapeHtml(w.title || '')}"
           placeholder="e.g. Amazon / Flipkart Wishlist Item"
           required
+          ${isPast ? 'disabled readonly' : ''}
         />
         <div class="input-affix-wrapper col-amount">
           <span class="affix-prefix">₹</span>
@@ -809,27 +864,31 @@ window.ProfileView = {
             step="100"
             placeholder="0"
             required
+            ${isPast ? 'disabled readonly' : ''}
           />
         </div>
-        <select class="form-select col-meta wish-priority-select">
+        <select class="form-select col-meta wish-priority-select" ${isPast ? 'disabled' : ''}>
           <option value="High" ${w.priority === 'High' ? 'selected' : ''}>High Priority</option>
           <option value="Medium" ${w.priority === 'Medium' || !w.priority ? 'selected' : ''}>Medium Priority</option>
           <option value="Low" ${w.priority === 'Low' ? 'selected' : ''}>Low Priority</option>
         </select>
-        <button type="button" class="btn-icon delete-btn col-delete btn-remove-wish" data-index="${index}" title="Remove Wish Item">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-          </svg>
-        </button>
+        ${isPast ? '' : `
+          <button type="button" class="btn-icon delete-btn col-delete btn-remove-wish" data-index="${index}" title="Remove Wish Item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
+        `}
       </div>
     `).join('');
   },
 
   renderInvestmentRows() {
+    const isPast = this.isPastMonth();
     if (!this.tempInvestments || this.tempInvestments.length === 0) {
       return `
-        <div class="empty-plan-card btn-trigger-add-inv" title="Click to add an investment or savings plan">
+        <div class="empty-plan-card ${isPast ? '' : 'btn-trigger-add-inv'}" title="${isPast ? 'Past month is read-only' : 'Click to add an investment or savings plan'}">
           <div class="empty-plan-content">
             <div class="empty-plan-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -838,7 +897,7 @@ window.ProfileView = {
             </div>
             <div class="empty-plan-text">
               <h5>No Investments Configured</h5>
-              <p>Add Post Office schemes, mutual funds, stocks, PPF or recurring savings goals. Click "+ Add Investment / Plan" above to add one.</p>
+              <p>${isPast ? 'No investments were configured for this past month.' : 'Add Post Office schemes, mutual funds, stocks, PPF or recurring savings goals. Click "+ Add Investment / Plan" above to add one.'}</p>
             </div>
           </div>
         </div>
@@ -853,6 +912,7 @@ window.ProfileView = {
           value="${window.AppUtils.escapeHtml(inv.title || '')}"
           placeholder="e.g. Post Office RD, Mutual Fund, PPF"
           required
+          ${isPast ? 'disabled readonly' : ''}
         />
         <div class="input-affix-wrapper col-amount">
           <span class="affix-prefix">₹</span>
@@ -864,21 +924,24 @@ window.ProfileView = {
             step="100"
             placeholder="0"
             required
+            ${isPast ? 'disabled readonly' : ''}
           />
         </div>
-        <select class="form-select col-meta inv-freq-select">
+        <select class="form-select col-meta inv-freq-select" ${isPast ? 'disabled' : ''}>
           <option value="Monthly" ${inv.frequency === 'Monthly' || !inv.frequency ? 'selected' : ''}>Monthly</option>
           <option value="Quarterly" ${inv.frequency === 'Quarterly' ? 'selected' : ''}>Quarterly</option>
           <option value="Half-Yearly" ${inv.frequency === 'Half-Yearly' ? 'selected' : ''}>Half-Yearly</option>
           <option value="Annual" ${inv.frequency === 'Annual' ? 'selected' : ''}>Annual</option>
           <option value="One-time" ${inv.frequency === 'One-time' ? 'selected' : ''}>One-time</option>
         </select>
-        <button type="button" class="btn-icon delete-btn col-delete btn-remove-inv" data-index="${index}" title="Remove Investment">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-          </svg>
-        </button>
+        ${isPast ? '' : `
+          <button type="button" class="btn-icon delete-btn col-delete btn-remove-inv" data-index="${index}" title="Remove Investment">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+          </button>
+        `}
       </div>
     `).join('');
   },
@@ -1030,6 +1093,11 @@ window.ProfileView = {
 
     // Save All Profile & Financial Data according to selected month
     const handleSave = async () => {
+      if (this.isPastMonth()) {
+        window.Toast.show('Past Month Restricted', 'Financial plans can only be set for the current and upcoming months.', 'warning');
+        return;
+      }
+
       this.syncTempArraysFromDom();
 
       const name = document.getElementById('profile-name')?.value.trim();

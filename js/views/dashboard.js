@@ -158,6 +158,22 @@ window.DashboardView = {
     };
   },
 
+  isPastMonth(year = this.selectedYear, month = this.selectedMonth) {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth() + 1;
+    return year < curY || (year === curY && month < curM);
+  },
+
+  getSelectedMonthDateRange() {
+    const start = new Date(this.selectedYear, this.selectedMonth - 1, 1, 0, 0, 0, 0);
+    const end = new Date(this.selectedYear, this.selectedMonth, 0, 23, 59, 59, 999);
+    return {
+      startDate: start.toISOString(),
+      endDate: end.toISOString()
+    };
+  },
+
   getContainer() {
     if (!this.container) {
       this.container = document.getElementById('dashboard-view');
@@ -195,6 +211,7 @@ window.DashboardView = {
       }
 
       const targetMonthStr = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
+      const { startDate, endDate } = this.getSelectedMonthDateRange();
       const [summaryRes, trendsRes, categoryRes, expensesRes, planRes, savingsRes] = await Promise.allSettled([
         window.DashboardService.getSummary(this.selectedYear, this.selectedMonth),
         window.DashboardService.getExpensesByMonth(this.selectedYear),
@@ -204,7 +221,9 @@ window.DashboardView = {
           category: this.filterCategory,
           type: this.filterType,
           paymentMethod: this.filterPaymentMethod,
-          search: this.searchQuery
+          search: this.searchQuery,
+          startDate,
+          endDate
         }),
         window.FinancialService.getMonthPlan(targetMonthStr),
         window.DashboardService.getSavingsByMonth(this.selectedYear)
@@ -246,7 +265,7 @@ window.DashboardView = {
       if (savingsRes.status === 'fulfilled' && savingsRes.value?.success) {
         this.monthlySavingsData = savingsRes.value.data || [];
       } else {
-        const plannedIncome = Number(this.currentMonthPlan?.monthlyIncome) || Number(this.summaryData?.totalMonthlyIncome) || 0;
+        const selectedIncome = this.hasMonthPlan ? (Number(this.currentMonthPlan?.monthlyIncome) || 0) : 0;
         const now = new Date();
         const currentYear = now.getFullYear();
         const currentMonth = now.getMonth() + 1;
@@ -258,10 +277,11 @@ window.DashboardView = {
           const isCurrent = (this.selectedYear === currentYear && monthNum === currentMonth);
           const expense = Number(m.totalAmount) || 0;
           const hasExpenses = expense > 0;
-          const hasPlan = this.hasMonthPlan && isCurrent;
+          const isSelectedConfiguredMonth = (monthNum === this.selectedMonth && this.hasMonthPlan);
+          const monthIncome = isSelectedConfiguredMonth ? selectedIncome : 0;
 
           // If before account creation or month has no plan and no expenses and not current: zero out
-          if (isBeforeCreation || (!hasPlan && !hasExpenses && !isCurrent)) {
+          if (isBeforeCreation || (!isSelectedConfiguredMonth && !hasExpenses && !isCurrent)) {
             return {
               monthIndex: monthNum,
               month: m.month,
@@ -276,13 +296,13 @@ window.DashboardView = {
             };
           }
 
-          const savings = plannedIncome - expense;
-          const savingsRate = plannedIncome > 0 ? Number(((savings / plannedIncome) * 100).toFixed(1)) : 0;
+          const savings = monthIncome - expense;
+          const savingsRate = monthIncome > 0 ? Number(((savings / monthIncome) * 100).toFixed(1)) : 0;
           return {
             monthIndex: monthNum,
             month: m.month,
             year: this.selectedYear,
-            income: plannedIncome,
+            income: monthIncome,
             expense,
             savings,
             savingsRate,
@@ -457,9 +477,10 @@ window.DashboardView = {
     const investmentPercent = totalIncome > 0 ? Math.min(Math.round((activeInvestments / totalIncome) * 100), 100) : 0;
     const savingsPercent = totalIncome > 0 ? Math.max(0, 100 - expensePercent - investmentPercent) : 0;
 
-    // Account creation date restriction
+    // Account creation date restriction & past-month lock for plan setup
     const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
     const creationMonthLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : '';
+    const isPastSelected = this.isPastMonth();
 
     container.innerHTML = `
       <div class="dashboard-wrapper">
@@ -505,7 +526,7 @@ window.DashboardView = {
           </div>
         </div>
 
-        ${!hasFinancialProfile && totalIncome === 0 ? `
+        ${!hasFinancialProfile && totalIncome === 0 && !isPastSelected ? `
           <!-- ONBOARDING PROMPT IF CLOUD FINANCIAL PLAN NOT SET -->
           <div class="plan-onboarding-callout">
             <div class="plan-onboarding-left">
@@ -624,10 +645,12 @@ window.DashboardView = {
             <div class="allocation-card-actions">
               ${this.hasMonthPlan
                 ? `<span class="badge badge-success font-medium">● Plan Configured (${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')})</span>`
-                : `<button type="button" class="btn btn-secondary btn-sm" id="btn-configure-month-plan" style="border-color: var(--primary-300); color: var(--primary-700);">
-                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                     Configure Plan for ${currentMonthName}
-                   </button>`
+                : isPastSelected
+                  ? `<span class="badge badge-secondary font-medium">Past Month (Read-Only)</span>`
+                  : `<button type="button" class="btn btn-secondary btn-sm" id="btn-configure-month-plan" style="border-color: var(--primary-300); color: var(--primary-700);">
+                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                       Configure Plan for ${currentMonthName}
+                     </button>`
               }
             </div>
           </div>
@@ -1993,12 +2016,15 @@ window.DashboardView = {
     const badge = document.getElementById('expense-count-badge');
 
     try {
+      const { startDate, endDate } = this.getSelectedMonthDateRange();
       const res = await window.ExpenseService.getExpenses({
         limit: 50,
         category: this.filterCategory,
         type: this.filterType,
         paymentMethod: this.filterPaymentMethod,
-        search: this.searchQuery
+        search: this.searchQuery,
+        startDate,
+        endDate
       });
 
       if (res?.success) {
