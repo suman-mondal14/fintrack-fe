@@ -10,7 +10,11 @@
 
 /* Profile Header Hero */
 .profile-hero {
-  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-subtle) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--bg-surface) 0%,
+    var(--bg-surface-subtle) 100%
+  );
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
   padding: 1.75rem 2rem;
@@ -233,9 +237,15 @@
   border-radius: 50%;
   margin-right: 4px;
 }
-.priority-indicator.High { background-color: var(--rose-500); }
-.priority-indicator.Medium { background-color: var(--amber-500); }
-.priority-indicator.Low { background-color: var(--emerald-500); }
+.priority-indicator.High {
+  background-color: var(--rose-500);
+}
+.priority-indicator.Medium {
+  background-color: var(--amber-500);
+}
+.priority-indicator.Low {
+  background-color: var(--emerald-500);
+}
 
 /* Responsive adjustments for phones & tablets */
 @media (max-width: 900px) {
@@ -287,10 +297,18 @@
     gap: 0.5rem;
   }
 
-  .plan-item-row .col-title { grid-area: title; }
-  .plan-item-row .col-delete { grid-area: delete; }
-  .plan-item-row .col-amount { grid-area: amount; }
-  .plan-item-row .col-meta { grid-area: meta; }
+  .plan-item-row .col-title {
+    grid-area: title;
+  }
+  .plan-item-row .col-delete {
+    grid-area: delete;
+  }
+  .plan-item-row .col-amount {
+    grid-area: amount;
+  }
+  .plan-item-row .col-meta {
+    grid-area: meta;
+  }
 }
 
 /* Clean Single Empty State Card for Sections (One Add Button in Header) */
@@ -359,7 +377,7 @@
    ========================================================================== */
 
 .profile-month-bar {
-  display: flex;
+  /* display: flex; */
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -502,7 +520,9 @@
 }
 
 .salary-privacy-content {
-  transition: filter 0.2s ease, opacity 0.2s ease;
+  transition:
+    filter 0.2s ease,
+    opacity 0.2s ease;
 }
 
 .salary-privacy-content.is-locked {
@@ -570,5 +590,3 @@
   white-space: nowrap;
   margin-top: 0.1rem;
 }
-
-
