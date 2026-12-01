@@ -9,6 +9,7 @@ window.ProfileView = {
   selectedYear: new Date().getFullYear(),
   selectedMonth: new Date().getMonth() + 1, // 1-12
   hasPlanForSelectedMonth: false,
+  hasPriorPlanForSelectedMonth: false,
   currentMonthIncome: 0,
   currentMonthPocketMoney: 0,
   tempEmis: [],
@@ -57,6 +58,7 @@ window.ProfileView = {
     this.selectedYear = now.getFullYear();
     this.selectedMonth = now.getMonth() + 1;
     this.hasPlanForSelectedMonth = false;
+    this.hasPriorPlanForSelectedMonth = false;
     this.currentMonthIncome = 0;
     this.currentMonthPocketMoney = 0;
     this.tempEmis = [];
@@ -116,6 +118,11 @@ window.ProfileView = {
     return this._loadPromise;
   },
 
+  findLatestPriorPlan(plans, targetMonthStr) {
+    if (!Array.isArray(plans) || !targetMonthStr) return null;
+    return plans.find(p => p && typeof p.month === 'string' && p.month < targetMonthStr) || null;
+  },
+
   /**
    * Fetch plan specifically for a given YYYY-MM
    * @param {string} monthStr
@@ -131,6 +138,7 @@ window.ProfileView = {
       if (planRes && planRes.hasProfile && planRes.profile) {
         const p = planRes.profile;
         this.hasPlanForSelectedMonth = true;
+        this.hasPriorPlanForSelectedMonth = false;
         this.currentMonthIncome = Number(p.monthlyIncome) || 0;
         this.currentMonthPocketMoney = Number(p.pocketMoneyAllocation) || 0;
         this.tempEmis = Array.isArray(p.emis) ? JSON.parse(JSON.stringify(p.emis)) : [];
@@ -144,10 +152,27 @@ window.ProfileView = {
         this.tempEmis = [];
         this.tempInvestments = [];
         this.tempWishExpenses = [];
+
+        const [yNum, mNum] = String(monthStr || '').split('-').map(Number);
+        const now = new Date();
+        const isPastSelected = yNum && mNum
+          ? (yNum < now.getFullYear() || (yNum === now.getFullYear() && mNum < (now.getMonth() + 1)))
+          : this.isPastMonth();
+        const canGoPrev = (window.AuthService && yNum && mNum)
+          ? window.AuthService.canGoPreviousMonth(yNum, mNum)
+          : true;
+
+        if (!isPastSelected && canGoPrev && window.FinancialService.getProfileHistory) {
+          const historyRes = await window.FinancialService.getProfileHistory(1, 60).catch(() => null);
+          this.hasPriorPlanForSelectedMonth = Boolean(this.findLatestPriorPlan(historyRes?.plans, monthStr));
+        } else {
+          this.hasPriorPlanForSelectedMonth = false;
+        }
       }
     } catch (err) {
       console.warn('Error loading month plan:', err.message);
       this.hasPlanForSelectedMonth = false;
+      this.hasPriorPlanForSelectedMonth = false;
     }
   },
 
@@ -246,12 +271,13 @@ window.ProfileView = {
         sourceProfile = prevPlanRes.profile;
         sourceLabel = `${this.monthNames[prevM - 1]} ${prevY}`;
       } else {
-        // 2. Fall back to the most recent plan from history
-        const historyRes = await window.FinancialService.getProfileHistory(1, 10);
-        if (historyRes && historyRes.plans && historyRes.plans.length > 0) {
-          // Pick the newest plan available
-          sourceProfile = historyRes.plans[0];
-          sourceLabel = sourceProfile.month || 'Recent Plan';
+        // 2. Fall back to the most recent plan strictly before the selected month
+        const targetMonthStr = this.getSelectedMonthString();
+        const historyRes = await window.FinancialService.getProfileHistory(1, 60);
+        const priorPlan = this.findLatestPriorPlan(historyRes?.plans, targetMonthStr);
+        if (priorPlan) {
+          sourceProfile = priorPlan;
+          sourceLabel = priorPlan.month || 'Recent Plan';
         }
       }
 
@@ -405,6 +431,8 @@ window.ProfileView = {
     const isPast = this.isPastMonth();
     const monthLabel = this.getSelectedMonthLabel();
 
+    const canCopyFromPriorPlan = !this.hasPlanForSelectedMonth && !isPast && this.hasPriorPlanForSelectedMonth;
+
     // Account creation date restriction
     const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
     const creationMonthLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : '';
@@ -485,7 +513,7 @@ window.ProfileView = {
           </div>
         </div>
 
-        ${(!isCurrent || (!this.hasPlanForSelectedMonth && !isPast)) ? `
+        ${(!isCurrent || canCopyFromPriorPlan) ? `
           <div class="profile-month-outside-actions">
             ${!isCurrent ? `
               <button type="button" class="btn btn-secondary btn-sm btn-jump-current-month" id="btn-jump-current-month" title="Go to Current Month">
@@ -497,7 +525,7 @@ window.ProfileView = {
               </button>
             ` : ''}
 
-            ${!this.hasPlanForSelectedMonth && !isPast ? `
+            ${canCopyFromPriorPlan ? `
               <button type="button" class="btn btn-secondary btn-sm btn-copy-plan" id="btn-copy-prev-plan" title="Copy income, EMIs & investments from earlier month">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
