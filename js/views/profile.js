@@ -601,19 +601,7 @@ window.ProfileView = {
                     </h3>
                     <p class="card-subtitle">Monthly salary &amp; primary earnings for ${monthLabel}</p>
                   </div>
-                  <div id="profile-salary-header-actions" class="profile-salary-header-actions">
-                    <button
-                      type="button"
-                      id="btn-lock-profile-salary"
-                      class="btn btn-secondary btn-sm ${this.isSalaryUnlocked ? '' : 'hidden'}"
-                      title="Hide Salary"
-                      aria-label="Hide Salary"
-                    >
-                      ${this.getEyeSvg(true)}
-                      Hide
-                    </button>
-                    <span class="badge badge-primary">Section B</span>
-                  </div>
+                  <span class="badge badge-primary">Section B</span>
                 </div>
 
                 <div id="profile-salary-wrap" class="salary-privacy-wrap ${this.isSalaryUnlocked ? '' : 'is-locked'}">
@@ -625,23 +613,34 @@ window.ProfileView = {
                     <div class="form-group" style="margin-bottom: 0;">
                       <label class="form-label" for="profile-income">
                         Monthly Salary / Inflow (₹) *
-                        <span class="label-hint">For ${monthLabel}</span>
                       </label>
-                      <div class="input-affix-wrapper">
-                        <span class="affix-prefix">₹</span>
-                        <input
-                          type="${this.isSalaryUnlocked ? 'number' : 'password'}"
-                          id="profile-income"
-                          name="monthlyIncome"
-                          class="form-input font-mono font-semibold"
-                          value="${income}"
-                          min="0"
-                          step="any"
-                          placeholder="0"
-                          required
-                          ${!this.isSalaryUnlocked ? 'tabindex="-1" aria-hidden="true"' : ''}
-                          ${isPast ? 'disabled readonly' : ''}
-                        />
+                      <div class="salary-input-action-row">
+                        <div class="input-affix-wrapper">
+                          <span class="affix-prefix">₹</span>
+                          <input
+                            type="${this.isSalaryUnlocked ? 'number' : 'password'}"
+                            id="profile-income"
+                            name="monthlyIncome"
+                            class="form-input font-mono font-semibold"
+                            value="${income}"
+                            min="0"
+                            step="any"
+                            placeholder="0"
+                            required
+                            ${!this.isSalaryUnlocked ? 'tabindex="-1" aria-hidden="true"' : ''}
+                            ${isPast ? 'disabled readonly' : ''}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          id="btn-lock-profile-salary"
+                          class="btn btn-secondary btn-salary-lock ${this.isSalaryUnlocked ? '' : 'hidden'}"
+                          title="Hide Salary"
+                          aria-label="Hide Salary"
+                        >
+                          ${this.getEyeSvg(true)}
+                          <span>Hide</span>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -715,7 +714,7 @@ window.ProfileView = {
                       </svg>
                       Expenses Plan
                     </h3>
-                    <p class="card-subtitle">Pocket Money &amp; Wish Expenses</p>
+                    <p class="card-subtitle">Pocket Money &amp; Wish Expenses for ${monthLabel}</p>
                   </div>
                   <span class="badge badge-success">Section D</span>
                 </div>
@@ -723,7 +722,6 @@ window.ProfileView = {
                 <div class="form-group">
                   <label class="form-label" for="alloc-pocket">
                     Pocket Money Allowance (₹) *
-                    <span class="label-hint">For ${monthLabel}</span>
                   </label>
                   <div class="input-affix-wrapper">
                     <span class="affix-prefix">₹</span>

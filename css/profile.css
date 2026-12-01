@@ -502,11 +502,28 @@
 }
 
 /* Salary Privacy Blur & Unlock Overlay */
-.profile-salary-header-actions {
+.salary-input-action-row {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+
+.salary-input-action-row .input-affix-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-salary-lock {
   flex-shrink: 0;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  white-space: nowrap;
 }
 
 .salary-privacy-wrap {
@@ -584,8 +601,7 @@
   min-width: 0;
 }
 
-.profile-container .card-header > .badge,
-.profile-container .card-header > .profile-salary-header-actions {
+.profile-container .card-header > .badge {
   flex-shrink: 0;
   white-space: nowrap;
   margin-top: 0.1rem;
