@@ -468,8 +468,12 @@ window.ProfileView = {
               </div>
               <span class="month-subtitle text-secondary">
                 ${this.hasPlanForSelectedMonth
-                  ? `Active financial plan for ${this.getSelectedMonthString()}`
-                  : `No plan configured yet for ${monthLabel}`}
+                  ? (isPast
+                    ? `Financial plan for ${monthLabel}`
+                    : `Active financial plan for ${monthLabel}`)
+                  : (isPast
+                    ? `No plan was configured for ${monthLabel}`
+                    : `No plan configured yet for ${monthLabel}`)}
               </span>
             </div>
 
@@ -479,15 +483,17 @@ window.ProfileView = {
               </svg>
             </button>
           </div>
+        </div>
 
-          <div class="profile-month-actions">
+        ${(!isCurrent || (!this.hasPlanForSelectedMonth && !isPast)) ? `
+          <div class="profile-month-outside-actions">
             ${!isCurrent ? `
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-jump-current-month" title="Jump to Current Month">
+              <button type="button" class="btn btn-secondary btn-sm btn-jump-current-month" id="btn-jump-current-month" title="Go to Current Month">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="10"></circle>
                   <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                Current Month
+                Go to Current Month
               </button>
             ` : ''}
 
@@ -501,7 +507,7 @@ window.ProfileView = {
               </button>
             ` : ''}
           </div>
-        </div>
+        ` : ''}
 
         ${isPast ? `
           <div class="auth-alert" style="background-color: var(--amber-50); border: 1px solid rgba(217, 119, 6, 0.25); color: #92400e; margin-bottom: 1rem;">
@@ -803,12 +809,8 @@ window.ProfileView = {
                 </div>
               </div>
 
-              <div class="profile-bottom-actions">
-                ${isPast ? `
-                  <div class="btn btn-secondary" style="opacity: 0.7; cursor: not-allowed;">
-                    Past Month (Read-Only)
-                  </div>
-                ` : `
+              ${!isPast ? `
+                <div class="profile-bottom-actions">
                   <button type="button" id="btn-save-profile-bottom" class="btn btn-primary">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                       <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
@@ -817,8 +819,8 @@ window.ProfileView = {
                     </svg>
                     Save Plan for ${monthLabel}
                   </button>
-                `}
-              </div>
+                </div>
+              ` : ''}
 
             </div>
 

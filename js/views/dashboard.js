@@ -881,7 +881,7 @@ window.DashboardView = {
             </div>
             <div class="allocation-card-actions">
               ${this.hasMonthPlan
-                ? `<span class="badge badge-success font-medium">● Plan Configured (${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')})</span>`
+                ? `<span class="badge badge-success font-medium">● Plan Configured (${String(this.selectedMonth).padStart(2, '0')}/${this.selectedYear})</span>`
                 : isPastSelected
                   ? `<span class="badge badge-secondary font-medium">Past Month (Read-Only)</span>`
                   : `<button type="button" class="btn btn-secondary btn-sm" id="btn-configure-month-plan" style="border-color: var(--primary-300); color: var(--primary-700);">

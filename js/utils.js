@@ -21,9 +21,9 @@ window.AppUtils = {
   },
 
   /**
-   * Format ISO date string or Date object into readable user date
+   * Format ISO date string or Date object into readable user date (DD/MM/YYYY)
    * @param {string|Date|number} dateInput
-   * @returns {string} e.g. "05 Nov 2026"
+   * @returns {string} e.g. "05/11/2026"
    */
   formatDate(dateInput) {
     if (!dateInput) return '';
@@ -38,11 +38,11 @@ window.AppUtils = {
 
       if (isNaN(d.getTime())) return '';
 
-      return d.toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      });
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+
+      return `${dd}/${mm}/${yyyy}`;
     } catch (e) {
       return '';
     }
