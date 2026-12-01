@@ -71,18 +71,13 @@
   flex-shrink: 0;
 }
 
-.brand-logo {
+.brand-logo-img {
   width: 38px;
   height: 38px;
-  background: linear-gradient(135deg, var(--primary-600), var(--primary-800));
   border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-weight: 800;
-  font-size: 1.2rem;
-  box-shadow: 0 4px 10px rgba(99, 102, 241, 0.35);
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
   flex-shrink: 0;
 }
 
@@ -247,6 +242,7 @@
 }
 
 .header-brand-logo {
+  display: none;
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -524,6 +520,10 @@
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+  }
+
+  .header-brand-logo {
+    display: block;
   }
 
   .header-title-wrap h2 {
