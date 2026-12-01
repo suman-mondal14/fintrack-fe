@@ -192,6 +192,21 @@ window.AuthService = {
   },
 
   /**
+   * Verify user's current login password via POST /api/auth/verify-password
+   * @param {string} password
+   * @returns {Promise<Object>}
+   */
+  async verifyPassword(password) {
+    if (!this.isAuthenticated()) {
+      throw new Error('You must be signed in to verify your password.');
+    }
+    if (!password) {
+      throw new Error('Please enter your password.');
+    }
+    return await window.ApiClient.post('/auth/verify-password', { password });
+  },
+
+  /**
    * Log out current user
    * @param {boolean} notifyUI whether to notify listeners
    */

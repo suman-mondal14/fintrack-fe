@@ -37,7 +37,10 @@ window.ApiClient = {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        const isAuthEndpoint = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
+        const isAuthEndpoint =
+          endpoint.startsWith('/auth/login') ||
+          endpoint.startsWith('/auth/register') ||
+          endpoint.startsWith('/auth/verify-password');
         if (response.status === 401 && token && !isAuthEndpoint) {
           if (window.AuthService && typeof window.AuthService.logout === 'function') {
             window.AuthService.logout(true);

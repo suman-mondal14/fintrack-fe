@@ -23,6 +23,7 @@ window.DashboardView = {
   categoryData: null,
   expensesList: [],
   isLoading: false,
+  isSalaryVisible: false,
   filterCategory: 'all',
   filterType: 'all',
   filterPaymentMethod: 'all',
@@ -781,7 +782,23 @@ window.DashboardView = {
                 </svg>
               </div>
             </div>
-            <div class="metric-tile-value text-success">${window.AppUtils.formatCurrency(totalIncome)}</div>
+            <div class="metric-tile-value-row">
+              <div
+                id="salary-value-display"
+                class="metric-tile-value text-success ${this.isSalaryVisible ? '' : 'salary-masked'}"
+              >
+                ${this.isSalaryVisible ? window.AppUtils.formatCurrency(totalIncome) : '₹XXXXX'}
+              </div>
+              <button
+                type="button"
+                class="btn-icon btn-salary-eye"
+                id="btn-toggle-salary-visibility"
+                title="${this.isSalaryVisible ? 'Hide salary' : 'Show salary'}"
+                aria-label="${this.isSalaryVisible ? 'Hide salary' : 'Show salary'}"
+              >
+                ${this.getSalaryEyeSvg(this.isSalaryVisible)}
+              </button>
+            </div>
             <div class="metric-tile-subtext">Total monthly earnings</div>
           </div>
 
@@ -1691,6 +1708,19 @@ window.DashboardView = {
         window.Toast.show('Refreshing...', 'Updating your latest data...', 'info', 1500);
         await this.loadDashboardData();
         window.Toast.show('Updated!', 'Your charts and analytics are up to date.', 'success');
+      };
+    }
+
+    // 2b. Salary Privacy Eye Toggle
+    const salaryEyeBtn = document.getElementById('btn-toggle-salary-visibility');
+    if (salaryEyeBtn) {
+      salaryEyeBtn.onclick = () => {
+        if (this.isSalaryVisible) {
+          this.isSalaryVisible = false;
+          this.updateSalaryPrivacyUI();
+        } else {
+          this.openSalaryPasswordModal();
+        }
       };
     }
 
@@ -2778,6 +2808,173 @@ window.DashboardView = {
           window.Toast.show('Error', err.message || 'Failed to delete expense.', 'error');
           confirmBtn.disabled = false;
           confirmBtn.textContent = 'Yes, Delete';
+        }
+      };
+    }
+  },
+
+  getSalaryEyeSvg(isVisible) {
+    if (isVisible) {
+      return `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>
+      `;
+    }
+    return `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </svg>
+    `;
+  },
+
+  updateSalaryPrivacyUI() {
+    const valueEl = document.getElementById('salary-value-display');
+    const btnEl = document.getElementById('btn-toggle-salary-visibility');
+    const totalIncome = Number(this.summaryData?.totalMonthlyIncome) || 0;
+
+    if (valueEl) {
+      valueEl.textContent = this.isSalaryVisible ? window.AppUtils.formatCurrency(totalIncome) : '₹XXXXX';
+      valueEl.classList.toggle('salary-masked', !this.isSalaryVisible);
+    }
+
+    if (btnEl) {
+      btnEl.innerHTML = this.getSalaryEyeSvg(this.isSalaryVisible);
+      btnEl.title = this.isSalaryVisible ? 'Hide salary' : 'Show salary';
+      btnEl.setAttribute('aria-label', this.isSalaryVisible ? 'Hide salary' : 'Show salary');
+    }
+  },
+
+  openSalaryPasswordModal() {
+    let showPwd = false;
+    const root = this.getModalRoot();
+    root.innerHTML = `
+      <div class="ft-modal-backdrop" id="salary-password-modal" role="dialog" aria-modal="true" aria-labelledby="salary-modal-title">
+        <div class="ft-modal-card ft-modal-compact ft-modal-confirm">
+          <div class="ft-modal-header">
+            <div class="ft-modal-title-wrap">
+              <div class="ft-modal-icon edit">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 id="salary-modal-title">Verify Password</h3>
+                <p>Enter your login password to view salary</p>
+              </div>
+            </div>
+            <button type="button" class="btn-icon ft-modal-close" id="btn-close-salary-modal" aria-label="Close">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <form id="salary-verify-form">
+            <div class="ft-modal-body">
+              <div id="salary-pwd-error" class="ft-modal-error hidden" role="alert"></div>
+
+              <div class="form-group">
+                <label class="form-label" for="salary-verify-password">Login Password *</label>
+                <div class="password-input-wrapper">
+                  <input
+                    type="password"
+                    id="salary-verify-password"
+                    name="password"
+                    class="form-input"
+                    placeholder="Enter your account password"
+                    autocomplete="current-password"
+                    required
+                  />
+                  <button type="button" class="password-toggle-btn" id="btn-toggle-salary-pwd" aria-label="Toggle password visibility">
+                    ${this.getSalaryEyeSvg(false)}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ft-modal-footer">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-salary-modal">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-salary-verify">Show Salary</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const backdrop = document.getElementById('salary-password-modal');
+    const closeBtn = document.getElementById('btn-close-salary-modal');
+    const cancelBtn = document.getElementById('btn-cancel-salary-modal');
+    const form = document.getElementById('salary-verify-form');
+    const pwdInput = document.getElementById('salary-verify-password');
+    const toggleBtn = document.getElementById('btn-toggle-salary-pwd');
+    const errorEl = document.getElementById('salary-pwd-error');
+    const submitBtn = document.getElementById('btn-submit-salary-verify');
+
+    if (closeBtn) closeBtn.onclick = () => this.closeTransactionModal();
+    if (cancelBtn) cancelBtn.onclick = () => this.closeTransactionModal();
+    if (backdrop) {
+      backdrop.onclick = (e) => {
+        if (e.target === backdrop) this.closeTransactionModal();
+      };
+    }
+
+    this._modalEscHandler = (e) => {
+      if (e.key === 'Escape') this.closeTransactionModal();
+    };
+    document.addEventListener('keydown', this._modalEscHandler);
+
+    if (toggleBtn && pwdInput) {
+      toggleBtn.onclick = () => {
+        showPwd = !showPwd;
+        pwdInput.type = showPwd ? 'text' : 'password';
+        toggleBtn.innerHTML = this.getSalaryEyeSvg(showPwd);
+      };
+    }
+
+    setTimeout(() => pwdInput?.focus(), 40);
+
+    if (form) {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const password = pwdInput?.value || '';
+
+        if (!password) {
+          if (errorEl) {
+            errorEl.textContent = 'Please enter your login password.';
+            errorEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        try {
+          if (errorEl) errorEl.classList.add('hidden');
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Verifying...';
+          }
+
+          await window.AuthService.verifyPassword(password);
+          this.isSalaryVisible = true;
+          this.closeTransactionModal();
+          this.updateSalaryPrivacyUI();
+        } catch (err) {
+          if (errorEl) {
+            errorEl.textContent = err.message || 'Incorrect password. Please try again.';
+            errorEl.classList.remove('hidden');
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Show Salary';
+          }
+          if (pwdInput) {
+            pwdInput.focus();
+            pwdInput.select();
+          }
         }
       };
     }

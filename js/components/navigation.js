@@ -176,6 +176,7 @@ window.AppNavigation = {
       window.DashboardView.hasMonthPlan = false;
       window.DashboardView.monthlySavingsData = null;
       window.DashboardView.yearlySavingsData = null;
+      window.DashboardView.isSalaryVisible = false;
     }
 
     const authContainer = document.getElementById('auth-container');
