@@ -20,31 +20,7 @@ window.TransactionEntryView = {
     if (!container) return;
 
     container.innerHTML = `
-      <div class="transaction-entry-wrapper" style="max-width: 680px; margin: 0 auto; padding-bottom: 2rem;">
-        
-        <!-- Header Banner with Back to Dashboard shortcut -->
-        <div class="entry-page-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
-          <div>
-            <h2 class="font-bold text-main" style="font-size: 1.35rem; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-primary">
-                <circle cx="12" cy="12" r="9"></circle>
-                <line x1="12" y1="8" x2="12" y2="16"></line>
-                <line x1="8" y1="12" x2="16" y2="12"></line>
-              </svg>
-              New Transaction Entry
-            </h2>
-            <p class="text-muted" style="font-size: 0.85rem; margin-top: 0.25rem; margin-bottom: 0;">
-              Upload a payment receipt screenshot or enter expense details manually
-            </p>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-back-to-dashboard">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="19" y1="12" x2="5" y2="12"></line>
-              <polyline points="12 19 5 12 12 5"></polyline>
-            </svg>
-            <span>Back to Dashboard</span>
-          </button>
-        </div>
+      <div class="transaction-entry-wrapper" style="max-width: 680px; margin: 0 auto;">
 
         <!-- MAIN CARD -->
         <div class="card" id="page-add-expense-card" style="box-shadow: var(--shadow-sm);">
@@ -180,7 +156,7 @@ window.TransactionEntryView = {
                 />
               </div>
 
-              <div class="grid-cols-2">
+              <div class="entry-form-grid-2">
                 <div class="form-group">
                   <label class="form-label" for="page-expense-amount">Amount (₹) *</label>
                   <div class="input-affix-wrapper">
@@ -199,6 +175,19 @@ window.TransactionEntryView = {
                 </div>
 
                 <div class="form-group">
+                  <label class="form-label" for="page-expense-date">Date</label>
+                  <input
+                    type="date"
+                    id="page-expense-date"
+                    name="date"
+                    class="form-input"
+                    value="${window.AppUtils.getTodayDateString()}"
+                  />
+                </div>
+              </div>
+
+              <div class="entry-form-grid-2">
+                <div class="form-group">
                   <label class="form-label" for="page-expense-category">Category *</label>
                   <select id="page-expense-category" name="category" class="form-select">
                     <option value="Groceries">Groceries & Daily Essentials (Apna Mart, DMart, Blinkit)</option>
@@ -214,9 +203,17 @@ window.TransactionEntryView = {
                     <option value="Others">Others</option>
                   </select>
                 </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="page-expense-type">Expense Type *</label>
+                  <select id="page-expense-type" name="type" class="form-select font-semibold">
+                    <option value="Pocket Money" selected>👜 Pocket Money</option>
+                    <option value="Wish">✨ Wish</option>
+                  </select>
+                </div>
               </div>
 
-              <div class="grid-cols-2">
+              <div class="entry-form-grid-2">
                 <div class="form-group">
                   <label class="form-label" for="page-expense-payment">Payment Method *</label>
                   <select id="page-expense-payment" name="paymentMethod" class="form-select">
@@ -230,34 +227,13 @@ window.TransactionEntryView = {
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label" for="page-expense-type">Expense Type *</label>
-                  <select id="page-expense-type" name="type" class="form-select font-semibold">
-                    <option value="Pocket Money" selected>👜 Pocket Money (Food, Petrol, Personal, Grocery)</option>
-                    <option value="Wish">✨ Wish (Shopping, Movies, Lifestyle)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid-cols-2">
-                <div class="form-group">
-                  <label class="form-label" for="page-expense-date">Date</label>
-                  <input
-                    type="date"
-                    id="page-expense-date"
-                    name="date"
-                    class="form-input"
-                    value="${window.AppUtils.getTodayDateString()}"
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="page-expense-notes">Notes / Store (Optional)</label>
+                  <label class="form-label" for="page-expense-notes">Notes (Optional)</label>
                   <input
                     type="text"
                     id="page-expense-notes"
                     name="notes"
                     class="form-input"
-                    placeholder="e.g. Flipkart discount deal, dinner with team"
+                    placeholder="e.g. Store or detail"
                   />
                 </div>
               </div>
@@ -274,19 +250,6 @@ window.TransactionEntryView = {
           </div>
         </div>
 
-        <!-- Back to Dashboard button at bottom -->
-        <div style="margin-top: 1.5rem; display: flex; justify-content: center;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-goto-dashboard-footer" style="gap: 0.5rem; padding: 0.5rem 1.25rem;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="7" height="9" rx="1"></rect>
-              <rect x="14" y="3" width="7" height="5" rx="1"></rect>
-              <rect x="14" y="12" width="7" height="9" rx="1"></rect>
-              <rect x="3" y="16" width="7" height="5" rx="1"></rect>
-            </svg>
-            <span>Return to Dashboard & Spending Pool</span>
-          </button>
-        </div>
-
       </div>
     `;
 
@@ -294,17 +257,7 @@ window.TransactionEntryView = {
   },
 
   bindEvents() {
-    // 1. Navigation shortcuts
-    const backBtn = document.getElementById('btn-back-to-dashboard');
-    if (backBtn) {
-      backBtn.onclick = () => window.AppNavigation.navigate('dashboard');
-    }
-    const footerBackBtn = document.getElementById('btn-goto-dashboard-footer');
-    if (footerBackBtn) {
-      footerBackBtn.onclick = () => window.AppNavigation.navigate('dashboard');
-    }
-
-    // 2. Tab Switching: AI Screenshot vs Manual Form
+    // 1. Tab Switching: AI Screenshot vs Manual Form
     const tabUpload = document.getElementById('page-tab-quick-upload');
     const tabManual = document.getElementById('page-tab-manual-entry');
     const panelUpload = document.getElementById('page-panel-screenshot-upload');
