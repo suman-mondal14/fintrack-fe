@@ -1236,77 +1236,111 @@ window.DashboardView = {
             </div>
           </div>
 
-          <!-- 3 Breakdown Columns -->
+          <!-- 3 Compact Breakdown Cards -->
           <div class="ratio-breakdown-grid">
-            <!-- Column 1: Pocket Money -->
-            <div class="ratio-breakdown-col pocket-col">
-              <div class="col-header">
-                <div class="col-pill pocket-pill">
-                  <span class="col-dot pocket-dot"></span>
-                  <span class="col-title font-semibold">Pocket Money</span>
+            ${[
+              {
+                key: 'pocket',
+                colClass: 'pocket-col',
+                pillClass: 'pocket-pill',
+                dotClass: 'pocket-dot',
+                title: 'Pocket Money',
+                ratio: pocketRatio,
+                ratioColorStyle: '',
+                ratioClass: 'text-success',
+                spent: pocketSpent,
+                planned: plannedPocket,
+                percent: pocketPercent,
+                barColor: isPocketOver ? '#f43f5e' : '#10b981',
+                statusText: isPocketOver
+                  ? `Over by ${window.AppUtils.formatCurrency(pocketSpent - plannedPocket)}`
+                  : `${window.AppUtils.formatCurrency(remainingPocket)} left`,
+                statusClass: isPocketOver ? 'text-danger font-semibold' : 'text-success font-medium',
+                tooltipTitle: 'Pocket Money',
+                tooltipDesc: 'Covers daily expenses like Food, Petrol & Travel, Groceries, and personal UPI transfers etc.'
+              },
+              {
+                key: 'wish',
+                colClass: 'wish-col',
+                pillClass: 'wish-pill',
+                dotClass: 'wish-dot',
+                title: 'Wish & Lifestyle',
+                ratio: wishRatio,
+                ratioColorStyle: 'color: #8b5cf6;',
+                ratioClass: '',
+                spent: wishSpent,
+                planned: plannedWishes,
+                percent: wishPercent,
+                barColor: isWishOver ? '#f43f5e' : '#8b5cf6',
+                statusText: isWishOver
+                  ? `Over by ${window.AppUtils.formatCurrency(wishSpent - plannedWishes)}`
+                  : `${window.AppUtils.formatCurrency(remainingWish)} left`,
+                statusClass: isWishOver ? 'text-danger font-semibold' : 'text-secondary font-medium',
+                tooltipTitle: 'Wish & Lifestyle',
+                tooltipDesc: 'Covers planned shopping & lifestyle spends like Amazon, Flipkart, Movies (BMS/District), and E-Commerce.'
+              },
+              {
+                key: 'emi',
+                colClass: 'emi-col',
+                pillClass: 'emi-pill',
+                dotClass: 'emi-dot',
+                title: 'Fixed Loan EMIs',
+                ratio: emiRatio,
+                ratioColorStyle: 'color: #6366f1;',
+                ratioClass: '',
+                spent: emiSpent,
+                planned: plannedEmis,
+                percent: emiPercent,
+                barColor: '#6366f1',
+                statusText: `${(plan?.emis || []).length} active mandate${(plan?.emis || []).length === 1 ? '' : 's'}`,
+                statusClass: 'text-secondary font-mono',
+                tooltipTitle: 'Fixed Loan EMIs',
+                tooltipDesc: 'Covers scheduled recurring obligations including auto-mandates and Home/Personal Loan EMIs.'
+              }
+            ].map(item => `
+              <div class="ratio-breakdown-col ${item.colClass}" data-ratio-col="${item.key}">
+                <div class="col-header">
+                  <div class="col-title-wrap">
+                    <div class="col-pill ${item.pillClass}">
+                      <span class="col-dot ${item.dotClass}"></span>
+                      <span class="col-title font-semibold">${item.title}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="ratio-info-btn"
+                      data-ratio-info="${item.key}"
+                      aria-label="${item.tooltipTitle} details"
+                      aria-expanded="false"
+                      aria-controls="ratio-tooltip-${item.key}"
+                      title="View description"
+                    >
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                      </svg>
+                    </button>
+                    <div class="ratio-tooltip hidden" id="ratio-tooltip-${item.key}" role="tooltip">
+                      <div class="ratio-tooltip-title">${item.tooltipTitle}</div>
+                      <p>${item.tooltipDesc}</p>
+                    </div>
+                  </div>
+                  <span class="col-ratio font-mono font-bold ${item.ratioClass}" ${item.ratioColorStyle ? `style="${item.ratioColorStyle}"` : ''}>${item.ratio}%</span>
                 </div>
-                <span class="col-ratio font-mono font-bold text-success">${pocketRatio}%</span>
-              </div>
-              <div class="col-amount font-mono">${window.AppUtils.formatCurrency(pocketSpent)}</div>
-              <div class="col-budget-bar">
-                <div class="col-budget-fill" style="width: ${pocketPercent}%; background: ${isPocketOver ? '#f43f5e' : '#10b981'};"></div>
-              </div>
-              <div class="col-footer">
-                <span>Plan: ${window.AppUtils.formatCurrency(plannedPocket)}</span>
-                <span class="${isPocketOver ? 'text-danger font-semibold' : 'text-success'}">
-                  ${isPocketOver ? `Over by ${window.AppUtils.formatCurrency(pocketSpent - plannedPocket)}` : `${window.AppUtils.formatCurrency(remainingPocket)} left`}
-                </span>
-              </div>
-              <div class="col-tags">
-                <span>Food & Swiggy</span><span>Petrol & Travel</span><span>Apna Mart</span><span>Person UPI</span>
-              </div>
-            </div>
 
-            <!-- Column 2: Wish Expenses -->
-            <div class="ratio-breakdown-col wish-col">
-              <div class="col-header">
-                <div class="col-pill wish-pill">
-                  <span class="col-dot wish-dot"></span>
-                  <span class="col-title font-semibold">Wish & Lifestyle</span>
+                <div class="col-metrics-row">
+                  <div class="col-amount-group font-mono">
+                    <span class="col-amount">${window.AppUtils.formatCurrency(item.spent)}</span>
+                    <span class="col-plan-inline">/ ${window.AppUtils.formatCurrency(item.planned)}</span>
+                  </div>
+                  <span class="col-status-text ${item.statusClass}">${item.statusText}</span>
                 </div>
-                <span class="col-ratio font-mono font-bold" style="color: #8b5cf6;">${wishRatio}%</span>
-              </div>
-              <div class="col-amount font-mono">${window.AppUtils.formatCurrency(wishSpent)}</div>
-              <div class="col-budget-bar">
-                <div class="col-budget-fill" style="width: ${wishPercent}%; background: ${isWishOver ? '#f43f5e' : '#8b5cf6'};"></div>
-              </div>
-              <div class="col-footer">
-                <span>Plan: ${window.AppUtils.formatCurrency(plannedWishes)}</span>
-                <span class="${isWishOver ? 'text-danger font-semibold' : 'text-secondary'}">
-                  ${isWishOver ? `Over by ${window.AppUtils.formatCurrency(wishSpent - plannedWishes)}` : `${window.AppUtils.formatCurrency(remainingWish)} left`}
-                </span>
-              </div>
-              <div class="col-tags">
-                <span>Amazon</span><span>Flipkart</span><span>Movies (BMS/District)</span><span>E-Commerce</span>
-              </div>
-            </div>
 
-            <!-- Column 3: Fixed EMIs -->
-            <div class="ratio-breakdown-col emi-col">
-              <div class="col-header">
-                <div class="col-pill emi-pill">
-                  <span class="col-dot emi-dot"></span>
-                  <span class="col-title font-semibold">Fixed Loan EMIs</span>
+                <div class="col-budget-bar">
+                  <div class="col-budget-fill" style="width: ${item.percent}%; background: ${item.barColor};"></div>
                 </div>
-                <span class="col-ratio font-mono font-bold" style="color: #6366f1;">${emiRatio}%</span>
               </div>
-              <div class="col-amount font-mono">${window.AppUtils.formatCurrency(emiSpent)}</div>
-              <div class="col-budget-bar">
-                <div class="col-budget-fill" style="width: ${emiPercent}%; background: #6366f1;"></div>
-              </div>
-              <div class="col-footer">
-                <span>Plan: ${window.AppUtils.formatCurrency(plannedEmis)}</span>
-                <span class="text-secondary font-mono">${(plan?.emis || []).length} active mandate${(plan?.emis || []).length === 1 ? '' : 's'}</span>
-              </div>
-              <div class="col-tags">
-                <span>Auto-Mandates</span><span>Home/Personal Loan</span><span>Scheduled</span>
-              </div>
-            </div>
+            `).join('')}
           </div>
         </section>
 
@@ -1723,6 +1757,9 @@ window.DashboardView = {
         }
       };
     }
+
+    // 2c. Spending Ratio Info Tooltips
+    this.bindRatioInfoTooltips(container);
 
     // 3. Quick Add Jump Trigger -> Navigate to Dedicated Transaction Entry View
     const quickAddBtn = document.getElementById('btn-quick-add-trigger');
@@ -2844,6 +2881,55 @@ window.DashboardView = {
       btnEl.innerHTML = this.getSalaryEyeSvg(this.isSalaryVisible);
       btnEl.title = this.isSalaryVisible ? 'Hide salary' : 'Show salary';
       btnEl.setAttribute('aria-label', this.isSalaryVisible ? 'Hide salary' : 'Show salary');
+    }
+  },
+
+  closeRatioTooltips() {
+    const root = this.getContainer() || document;
+    root.querySelectorAll('.ratio-tooltip').forEach(tip => tip.classList.add('hidden'));
+    root.querySelectorAll('.ratio-info-btn').forEach(btn => {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-expanded', 'false');
+    });
+    root.querySelectorAll('.ratio-breakdown-col').forEach(col => col.classList.remove('is-tooltip-open'));
+  },
+
+  bindRatioInfoTooltips(container) {
+    const infoButtons = container.querySelectorAll('.ratio-info-btn');
+    infoButtons.forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const key = btn.getAttribute('data-ratio-info');
+        const tooltip = key ? document.getElementById(`ratio-tooltip-${key}`) : null;
+        if (!tooltip) return;
+
+        const isOpening = tooltip.classList.contains('hidden');
+        this.closeRatioTooltips();
+
+        if (isOpening) {
+          tooltip.classList.remove('hidden');
+          btn.classList.add('active');
+          btn.setAttribute('aria-expanded', 'true');
+          const parentCol = container.querySelector(`.ratio-breakdown-col[data-ratio-col="${key}"]`);
+          if (parentCol) parentCol.classList.add('is-tooltip-open');
+        }
+      };
+    });
+
+    if (!this._ratioTooltipDocBound) {
+      this._ratioTooltipDocBound = true;
+      document.addEventListener('click', (e) => {
+        const target = e.target;
+        if (target && typeof target.closest === 'function' && target.closest('.col-title-wrap')) {
+          return;
+        }
+        this.closeRatioTooltips();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          this.closeRatioTooltips();
+        }
+      });
     }
   },
 
