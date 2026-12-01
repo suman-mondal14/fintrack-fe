@@ -168,11 +168,17 @@ window.AuthService = {
     const response = await window.ApiClient.put('/auth/profile', payload);
 
     if (response.success && response.user) {
+      const existingCreatedAt =
+        response.user.createdAt ||
+        window.StorageService.getAuthUser()?.createdAt ||
+        window.AppState?.profile?.personal?.createdAt;
+
       window.StorageService.setAuthUser({
         id: response.user.id || response.user._id,
         name: response.user.name,
         email: response.user.email,
-        phone: response.user.phone
+        phone: response.user.phone,
+        createdAt: existingCreatedAt
       });
 
       // Sync into in-memory AppState
@@ -180,7 +186,8 @@ window.AuthService = {
         window.AppState.profile.personal = {
           ...window.AppState.profile.personal,
           name: response.user.name,
-          phone: response.user.phone
+          phone: response.user.phone,
+          createdAt: existingCreatedAt
         };
         window.AppState.notify();
       }

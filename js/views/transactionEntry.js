@@ -4,20 +4,168 @@
 
 window.TransactionEntryView = {
   activeEntryTab: 'upload', // 'upload' | 'manual'
+  hasConfiguredPlan: null, // null (checking) | true | false
+  _isCheckingPlan: false,
+  _planCheckMonth: '',
   selectedScreenshotFile: null,
   previewDataUrl: null,
   isAnalyzingScreenshot: false,
   _hasUploadedBefore: false,
   _successTimer: null,
+  _scanStepTimer: null,
   _pasteBound: false,
 
   getContainer() {
     return document.getElementById('transaction-entry-view');
   },
 
+  getCurrentMonthKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  },
+
+  formatMonthLabel(monthKey) {
+    const [y, m] = String(monthKey || '').split('-').map(Number);
+    const names = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    if (!y || !m || m < 1 || m > 12) return 'this month';
+    return `${names[m - 1]} ${y}`;
+  },
+
+  reset() {
+    this.hasConfiguredPlan = null;
+    this._isCheckingPlan = false;
+    this._planCheckMonth = '';
+    this.selectedScreenshotFile = null;
+    this.previewDataUrl = null;
+    this.isAnalyzingScreenshot = false;
+    this.stopScanStepAnimation();
+    if (this._successTimer) {
+      clearInterval(this._successTimer);
+      this._successTimer = null;
+    }
+  },
+
+  async verifyMonthHasPlan(monthKey) {
+    if (!window.FinancialService || typeof window.FinancialService.getMonthPlan !== 'function') {
+      return Boolean(this.hasConfiguredPlan);
+    }
+    const res = await window.FinancialService.getMonthPlan(monthKey).catch(() => null);
+    return Boolean(res && res.hasProfile && res.profile);
+  },
+
+  async refreshPlanStatus(force = false) {
+    const monthKey = this.getCurrentMonthKey();
+    if (!force && this.hasConfiguredPlan !== null && this._planCheckMonth === monthKey) {
+      return this.hasConfiguredPlan;
+    }
+    if (this._isCheckingPlan) return this.hasConfiguredPlan;
+
+    this._isCheckingPlan = true;
+    try {
+      const hasPlan = await this.verifyMonthHasPlan(monthKey);
+      this.hasConfiguredPlan = hasPlan;
+      this._planCheckMonth = monthKey;
+      return hasPlan;
+    } finally {
+      this._isCheckingPlan = false;
+    }
+  },
+
+  async open() {
+    const monthKey = this.getCurrentMonthKey();
+    if (this.hasConfiguredPlan === null || this._planCheckMonth !== monthKey) {
+      this.render();
+      await this.refreshPlanStatus(true);
+      this.render();
+    } else {
+      this.render();
+      // Silently revalidate in background in case user added/updated plans elsewhere
+      this.refreshPlanStatus(true).then((latest) => {
+        if (window.AppNavigation?.activeView === 'transaction-entry' && latest !== this.hasConfiguredPlan) {
+          this.render();
+        }
+      }).catch(() => {});
+    }
+  },
+
   render() {
     const container = this.getContainer();
     if (!container) return;
+
+    const currentMonthKey = this.getCurrentMonthKey();
+    const currentMonthLabel = this.formatMonthLabel(currentMonthKey);
+
+    if (this.hasConfiguredPlan === null) {
+      container.innerHTML = `
+        <div class="transaction-entry-wrapper" style="max-width: 680px; margin: 0 auto;">
+          <div class="card" id="page-add-expense-card" style="box-shadow: var(--shadow-sm);" aria-busy="true">
+            <div class="card-header flex items-center justify-between flex-wrap gap-2">
+              <div style="display: flex; flex-direction: column; gap: 0.4rem; flex: 1;">
+                <span class="skeleton skeleton-line" style="width: 170px; height: 18px;"></span>
+                <span class="skeleton skeleton-line" style="width: 240px; height: 12px;"></span>
+              </div>
+              <span class="skeleton skeleton-pill" style="width: 190px; height: 34px;"></span>
+            </div>
+            <div style="padding: 1.5rem 0.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.75rem;">
+              <span class="skeleton skeleton-box-icon" style="width: 48px; height: 48px; border-radius: 14px;"></span>
+              <span class="skeleton skeleton-line" style="width: 55%; height: 15px;"></span>
+              <span class="skeleton skeleton-line" style="width: 72%; height: 12px;"></span>
+            </div>
+          </div>
+        </div>
+      `;
+      if (window.FinancialService && typeof window.FinancialService.getMonthPlan === 'function' && !this._isCheckingPlan) {
+        this.refreshPlanStatus(false).then(() => {
+          if (!window.AppNavigation || window.AppNavigation.activeView === 'transaction-entry') {
+            this.render();
+          }
+        }).catch(() => {});
+      }
+      return;
+    }
+
+    if (this.hasConfiguredPlan === false) {
+      container.innerHTML = `
+        <div class="transaction-entry-wrapper transaction-entry-wrapper--centered" style="max-width: 680px; margin: 0 auto;">
+          <div class="card" id="page-add-expense-card" style="box-shadow: var(--shadow-sm);">
+            <div id="page-plan-required-gate" class="plan-required-gate">
+              <div class="plan-gate-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </div>
+              <h4>Financial Plan Required</h4>
+              <p>
+                You haven't configured a financial plan for <strong>${window.AppUtils.escapeHtml(currentMonthLabel)}</strong> yet.
+                Set up your monthly income, EMIs, and spending budget in Profile before adding expenses manually or via AI screenshot.
+              </p>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-entry-goto-profile">
+                Set Up Financial Plan →
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const goProfileBtn = document.getElementById('btn-entry-goto-profile');
+      if (goProfileBtn) {
+        goProfileBtn.onclick = async () => {
+          if (window.ProfileView) {
+            const now = new Date();
+            window.ProfileView.selectedYear = now.getFullYear();
+            window.ProfileView.selectedMonth = now.getMonth() + 1;
+            await window.ProfileView.loadMonthPlan(currentMonthKey);
+            window.ProfileView.render();
+          }
+          if (window.AppNavigation) window.AppNavigation.navigate('profile');
+        };
+      }
+      return;
+    }
 
     container.innerHTML = `
       <div class="transaction-entry-wrapper" style="max-width: 680px; margin: 0 auto;">
@@ -133,11 +281,42 @@ window.TransactionEntryView = {
                 </button>
               </div>
 
-              <!-- LOADING STATE: While analyzing and saving screenshot -->
-              <div class="dropzone-loading ${this.isAnalyzingScreenshot ? '' : 'hidden'}" id="page-dropzone-loading">
-                <div class="spinner" style="width: 38px; height: 38px;"></div>
-                <div class="loading-title">Analyzing Screenshot...</div>
-                <div class="loading-subtitle">Extracting merchant, amount, category, and payment method...</div>
+              <!-- LOADING STATE: Interactive AI Currency & Receipt Scan Animation -->
+              <div class="dropzone-loading ${this.isAnalyzingScreenshot ? '' : 'hidden'}" id="page-dropzone-loading" aria-live="polite">
+                <div class="ai-scan-stage" aria-hidden="true">
+                  <div class="ai-scan-halo"></div>
+                  <div class="ai-scan-receipt">
+                    <div class="ai-scan-beam"></div>
+                    <div class="ai-receipt-top">
+                      <span class="ai-receipt-chip"></span>
+                      <span class="ai-receipt-rupee">₹</span>
+                    </div>
+                    <div class="ai-receipt-lines">
+                      <span class="ai-r-line w-lg"></span>
+                      <span class="ai-r-line w-md"></span>
+                      <span class="ai-r-line w-sm"></span>
+                    </div>
+                  </div>
+                  <div class="ai-floating-coin c1">₹</div>
+                  <div class="ai-floating-coin c2">✦</div>
+                </div>
+
+                <div class="ai-scan-copy">
+                  <div class="loading-title" id="page-ai-scan-title">Scanning Receipt &amp; Extracting ₹ Details</div>
+                  <div class="loading-subtitle" id="page-ai-scan-subtitle">Reading payment screenshot &amp; merchant info...</div>
+                </div>
+
+                <div class="ai-scan-steps" id="page-ai-scan-steps">
+                  <span class="ai-step-pill active" data-step="0">
+                    <span class="step-dot"></span>Receipt Scan
+                  </span>
+                  <span class="ai-step-pill" data-step="1">
+                    <span class="step-dot"></span>₹ Extraction
+                  </span>
+                  <span class="ai-step-pill" data-step="2">
+                    <span class="step-dot"></span>Smart Sync
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -316,6 +495,23 @@ window.TransactionEntryView = {
             submitBtn.innerHTML = `<span>Saving...</span>`;
           }
 
+          const targetMonthKey = (date && /^\d{4}-\d{2}/.test(date)) ? date.slice(0, 7) : this.getCurrentMonthKey();
+          const hasPlanForTargetMonth = await this.verifyMonthHasPlan(targetMonthKey);
+          if (!hasPlanForTargetMonth) {
+            const targetMonthLabel = this.formatMonthLabel(targetMonthKey);
+            window.Toast.show(
+              'Financial Plan Required',
+              `Please configure your financial plan for ${targetMonthLabel} in Profile before adding transactions.`,
+              'warning',
+              4500
+            );
+            if (targetMonthKey === this.getCurrentMonthKey()) {
+              this.hasConfiguredPlan = false;
+              this.render();
+            }
+            return;
+          }
+
           await window.ExpenseService.createExpense({
             title,
             amount,
@@ -433,6 +629,22 @@ window.TransactionEntryView = {
           this.isAnalyzingScreenshot = true;
           this.updateDropzoneState('loading');
 
+          const currentMonthKey = this.getCurrentMonthKey();
+          const hasCurrentPlan = await this.verifyMonthHasPlan(currentMonthKey);
+          if (!hasCurrentPlan) {
+            this.isAnalyzingScreenshot = false;
+            this.hasConfiguredPlan = false;
+            this.stopScanStepAnimation();
+            window.Toast.show(
+              'Financial Plan Required',
+              `Please configure your financial plan for ${this.formatMonthLabel(currentMonthKey)} in Profile before uploading screenshots.`,
+              'warning',
+              4500
+            );
+            this.render();
+            return;
+          }
+
           const response = await window.ExpenseService.uploadScreenshot(this.selectedScreenshotFile);
 
           if (response && response.success) {
@@ -486,6 +698,7 @@ window.TransactionEntryView = {
       this._pasteBound = true;
       window.addEventListener('paste', (e) => {
         if (window.AppNavigation && window.AppNavigation.activeView !== 'transaction-entry') return;
+        if (this.hasConfiguredPlan !== true) return;
         if (this.activeEntryTab !== 'upload') return;
         const items = e.clipboardData?.items;
         if (!items) return;
@@ -591,6 +804,54 @@ window.TransactionEntryView = {
     this.updateDropzoneState('idle');
   },
 
+  startScanStepAnimation() {
+    this.stopScanStepAnimation();
+
+    const stages = [
+      {
+        title: 'Scanning Receipt & Reading Layout',
+        subtitle: 'Reading payment screenshot & merchant info...'
+      },
+      {
+        title: 'Detecting ₹ Amount & Method',
+        subtitle: 'Extracting rupee total, merchant & payment mode...'
+      },
+      {
+        title: 'Categorizing & Syncing Expense',
+        subtitle: 'Matching expense category & saving securely...'
+      }
+    ];
+
+    const applyStage = (idx) => {
+      const titleEl = document.getElementById('page-ai-scan-title');
+      const subEl = document.getElementById('page-ai-scan-subtitle');
+      const pills = document.querySelectorAll('#page-ai-scan-steps .ai-step-pill');
+      const stage = stages[idx % stages.length];
+
+      if (titleEl && stage) titleEl.textContent = stage.title;
+      if (subEl && stage) subEl.textContent = stage.subtitle;
+      pills.forEach((pill, i) => {
+        pill.classList.toggle('done', i < idx);
+        pill.classList.toggle('active', i === idx);
+      });
+    };
+
+    let currentIdx = 0;
+    applyStage(0);
+
+    this._scanStepTimer = setInterval(() => {
+      currentIdx = (currentIdx + 1) % stages.length;
+      applyStage(currentIdx);
+    }, 1500);
+  },
+
+  stopScanStepAnimation() {
+    if (this._scanStepTimer) {
+      clearInterval(this._scanStepTimer);
+      this._scanStepTimer = null;
+    }
+  },
+
   updateDropzoneState(state) {
     const idleEl = document.getElementById('page-dropzone-idle');
     const previewEl = document.getElementById('page-dropzone-preview');
@@ -599,5 +860,11 @@ window.TransactionEntryView = {
     if (idleEl) idleEl.classList.toggle('hidden', state !== 'idle');
     if (previewEl) previewEl.classList.toggle('hidden', state !== 'preview');
     if (loadingEl) loadingEl.classList.toggle('hidden', state !== 'loading');
+
+    if (state === 'loading') {
+      this.startScanStepAnimation();
+    } else {
+      this.stopScanStepAnimation();
+    }
   }
 };

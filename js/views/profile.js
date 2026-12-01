@@ -433,9 +433,17 @@ window.ProfileView = {
 
     const canCopyFromPriorPlan = !this.hasPlanForSelectedMonth && !isPast && this.hasPriorPlanForSelectedMonth;
 
-    // Account creation date restriction
+    // Account creation date restriction & joined label
     const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
     const creationMonthLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : '';
+    const rawCreatedDate = personal.createdAt
+      ? new Date(personal.createdAt)
+      : (window.AuthService && typeof window.AuthService.getAccountCreationDate === 'function'
+        ? window.AuthService.getAccountCreationDate()
+        : null);
+    const joinedDateLabel = rawCreatedDate && !isNaN(rawCreatedDate.getTime())
+      ? `${String(rawCreatedDate.getDate()).padStart(2, '0')} ${this.monthNames[rawCreatedDate.getMonth()].slice(0, 3)} ${rawCreatedDate.getFullYear()}`
+      : '';
 
     container.innerHTML = `
       <div class="profile-container">
@@ -448,6 +456,7 @@ window.ProfileView = {
             <div class="profile-hero-meta">
               <h2 id="profile-display-name">${window.AppUtils.escapeHtml(personal.name || 'Your Profile')}</h2>
               <p class="text-secondary" id="profile-display-email">${window.AppUtils.escapeHtml(personal.email || 'Configure your personal & financial details')}</p>
+              ${joinedDateLabel ? `<p class="profile-joined-date" id="profile-joined-date">Joined on : <span>${window.AppUtils.escapeHtml(joinedDateLabel)}</span></p>` : ''}
             </div>
           </div>
           <div class="profile-hero-actions">
@@ -1390,6 +1399,11 @@ window.ProfileView = {
         this.hasPlanForSelectedMonth = true;
         this.currentMonthIncome = monthlyIncome;
         this.currentMonthPocketMoney = pocketMoneyAllocation;
+
+        if (window.TransactionEntryView) {
+          window.TransactionEntryView.hasConfiguredPlan = null;
+          window.TransactionEntryView._planCheckMonth = '';
+        }
 
         window.Toast.show('Plan Saved!', `Financial plan for ${monthLabel} saved successfully!`, 'success');
 

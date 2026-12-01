@@ -879,17 +879,14 @@ window.DashboardView = {
                 <p class="card-subtitle">Live plan vs real-time spending for ${currentMonthName} ${this.selectedYear}</p>
               </div>
             </div>
-            <div class="allocation-card-actions">
-              ${this.hasMonthPlan
-                ? `<span class="badge badge-success font-medium">● Plan Configured (${String(this.selectedMonth).padStart(2, '0')}/${this.selectedYear})</span>`
-                : isPastSelected
-                  ? `<span class="badge badge-secondary font-medium">Past Month (Read-Only)</span>`
-                  : `<button type="button" class="btn btn-secondary btn-sm" id="btn-configure-month-plan" style="border-color: var(--primary-300); color: var(--primary-700);">
-                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                       Configure Plan for ${currentMonthName}
-                     </button>`
-              }
-            </div>
+            ${(this.hasMonthPlan || isPastSelected) ? `
+              <div class="allocation-card-actions">
+                ${this.hasMonthPlan
+                  ? `<span class="badge badge-success font-medium">● Plan Configured (${String(this.selectedMonth).padStart(2, '0')}/${this.selectedYear})</span>`
+                  : `<span class="badge badge-secondary font-medium">Past Month (Read-Only)</span>`
+                }
+              </div>
+            ` : ''}
           </div>
 
           <!-- Allocation Buckets 5-Tile Grid -->
@@ -1641,6 +1638,15 @@ window.DashboardView = {
    */
   renderTransactionCards(expenses = []) {
     if (!Array.isArray(expenses) || expenses.length === 0) {
+      const now = new Date();
+      const isPastSelected = this.selectedYear < now.getFullYear() ||
+        (this.selectedYear === now.getFullYear() && this.selectedMonth < (now.getMonth() + 1));
+      const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const currentMonthName = monthNames[(this.selectedMonth || 1) - 1] || 'this month';
+
       return `
         <div class="empty-state">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width: 44px; height: 44px; margin-bottom: 0.75rem; color: var(--text-muted);">
@@ -1648,16 +1654,29 @@ window.DashboardView = {
             <line x1="2" y1="10" x2="22" y2="10"></line>
           </svg>
           <h4 style="font-size: 1rem; margin-bottom: 0.25rem;">No Expenses Recorded Yet</h4>
-          <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 380px; margin-bottom: 1rem;">
-            Your transaction collection is empty. Use the quick form to record your first expense and watch your spending charts update live.
-          </p>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-inline-add-expense">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            Add New Expense
-          </button>
+          ${!this.hasMonthPlan ? `
+            <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 380px; margin: 0 auto 1rem auto;">
+              ${isPastSelected
+                ? 'No expenses were recorded and no financial plan was configured for this past month.'
+                : `Configure your financial plan for ${currentMonthName} ${this.selectedYear} first to unlock manual and AI screenshot expense tracking.`}
+            </p>
+            ${!isPastSelected ? `
+              <button type="button" class="btn btn-primary btn-sm" id="btn-inline-setup-plan">
+                Set Up Financial Plan →
+              </button>
+            ` : ''}
+          ` : `
+            <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 380px; margin: 0 auto 1rem auto;">
+              Your transaction collection is empty. Use the quick form to record your first expense and watch your spending charts update live.
+            </p>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-inline-add-expense">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Add New Expense
+            </button>
+          `}
         </div>
       `;
     }
@@ -1772,9 +1791,8 @@ window.DashboardView = {
     if (quickAddBtn) quickAddBtn.onclick = navigateToAddExpense;
     if (inlineAddBtn) inlineAddBtn.onclick = navigateToAddExpense;
 
-    // 4. Onboarding & Month Plan Config Triggers
+    // 4. Onboarding Setup Trigger
     const onboardingBtn = document.getElementById('btn-goto-profile-setup');
-    const btnConfigureMonthPlan = document.getElementById('btn-configure-month-plan');
 
     const openProfileForMonth = async () => {
       if (window.ProfileView) {
@@ -1788,7 +1806,8 @@ window.DashboardView = {
     };
 
     if (onboardingBtn) onboardingBtn.onclick = openProfileForMonth;
-    if (btnConfigureMonthPlan) btnConfigureMonthPlan.onclick = openProfileForMonth;
+    const inlineSetupBtn = document.getElementById('btn-inline-setup-plan');
+    if (inlineSetupBtn) inlineSetupBtn.onclick = openProfileForMonth;
 
     // 4b. Chart 1 Trend Mode Toggle (12 Months vs Multi-Year)
     const trendPills = container.querySelectorAll('.tab-pill[data-trend-mode]');
@@ -2343,6 +2362,27 @@ window.DashboardView = {
   bindTransactionActionButtons() {
     const container = this.getContainer();
     if (!container) return;
+
+    const inlineAddBtn = document.getElementById('btn-inline-add-expense');
+    if (inlineAddBtn) {
+      inlineAddBtn.onclick = () => {
+        if (window.AppNavigation) window.AppNavigation.navigate('transaction-entry');
+      };
+    }
+
+    const inlineSetupBtn = document.getElementById('btn-inline-setup-plan');
+    if (inlineSetupBtn) {
+      inlineSetupBtn.onclick = async () => {
+        if (window.ProfileView) {
+          window.ProfileView.selectedYear = this.selectedYear;
+          window.ProfileView.selectedMonth = this.selectedMonth;
+          const monthStr = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
+          await window.ProfileView.loadMonthPlan(monthStr);
+          window.ProfileView.render();
+        }
+        if (window.AppNavigation) window.AppNavigation.navigate('profile');
+      };
+    }
 
     container.querySelectorAll('.btn-view-expense').forEach(btn => {
       btn.onclick = () => {

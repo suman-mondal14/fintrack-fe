@@ -66,6 +66,18 @@
   text-overflow: ellipsis;
 }
 
+.profile-hero-meta .profile-joined-date {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.profile-hero-meta .profile-joined-date span {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
 .profile-hero-actions {
   display: flex;
   align-items: center;

@@ -96,7 +96,11 @@ window.AppNavigation = {
       if (headerTitle) headerTitle.textContent = 'New Transaction Entry';
       if (headerSubtitle) headerSubtitle.textContent = 'Upload a payment screenshot or add an expense manually';
       if (window.TransactionEntryView) {
-        window.TransactionEntryView.render();
+        if (typeof window.TransactionEntryView.open === 'function') {
+          window.TransactionEntryView.open();
+        } else {
+          window.TransactionEntryView.render();
+        }
       }
     } else if (viewName === 'profile') {
       if (dashboardView) dashboardView.classList.add('hidden');
@@ -165,6 +169,9 @@ window.AppNavigation = {
     }
     if (window.ProfileView && typeof window.ProfileView.reset === 'function') {
       window.ProfileView.reset();
+    }
+    if (window.TransactionEntryView && typeof window.TransactionEntryView.reset === 'function') {
+      window.TransactionEntryView.reset();
     }
     if (window.DashboardView) {
       window.DashboardView.summaryData = null;
