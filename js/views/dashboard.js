@@ -186,6 +186,223 @@ window.DashboardView = {
     await this.loadDashboardData();
   },
 
+  renderTransactionsSkeleton(count = 4) {
+    const rows = Array.from({ length: count }, () => `
+      <div class="skeleton-txn-card">
+        <div class="flex items-center gap-3" style="flex: 1; min-width: 0;">
+          <span class="skeleton skeleton-box-icon"></span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4rem;">
+            <span class="skeleton skeleton-line" style="width: 58%; height: 13px;"></span>
+            <span class="skeleton skeleton-line" style="width: 34%; height: 10px;"></span>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+          <span class="skeleton skeleton-line" style="width: 64px; height: 14px;"></span>
+          <div style="display: flex; gap: 0.3rem;">
+            <span class="skeleton" style="width: 26px; height: 26px; border-radius: 7px;"></span>
+            <span class="skeleton" style="width: 26px; height: 26px; border-radius: 7px;"></span>
+            <span class="skeleton" style="width: 26px; height: 26px; border-radius: 7px;"></span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    return `<div class="transaction-cards-wrap">${rows}</div>`;
+  },
+
+  renderChartBarSkeleton() {
+    const heights = [38, 62, 48, 78, 54, 86, 44, 70, 58, 92, 66, 80];
+    return `
+      <div class="skeleton-chart-bars" aria-busy="true">
+        ${heights.map(h => `<span class="skeleton skeleton-bar" style="height: ${h}%;"></span>`).join('')}
+      </div>
+    `;
+  },
+
+  renderDonutSkeleton() {
+    return `
+      <div class="skeleton-donut-wrap" aria-busy="true">
+        <div class="skeleton skeleton-donut-ring"></div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 0.55rem; max-width: 180px;">
+          <span class="skeleton skeleton-line" style="width: 90%; height: 12px;"></span>
+          <span class="skeleton skeleton-line" style="width: 72%; height: 12px;"></span>
+          <span class="skeleton skeleton-line" style="width: 82%; height: 12px;"></span>
+          <span class="skeleton skeleton-line" style="width: 60%; height: 12px;"></span>
+        </div>
+      </div>
+    `;
+  },
+
+  renderDashboardSkeleton() {
+    const container = this.getContainer();
+    if (!container) return;
+
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const currentMonthName = monthNames[this.selectedMonth - 1] || 'Current Month';
+    const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
+    const creationMonthLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : '';
+
+    const metricSkeletons = Array.from({ length: 5 }, () => `
+      <div class="card metric-tile">
+        <div class="metric-tile-header">
+          <span class="skeleton skeleton-line" style="width: 62%; height: 12px;"></span>
+          <span class="skeleton skeleton-box-icon" style="width: 34px; height: 34px;"></span>
+        </div>
+        <span class="skeleton skeleton-line-lg" style="width: 58%; height: 24px; margin-bottom: 0.45rem;"></span>
+        <span class="skeleton skeleton-line" style="width: 48%; height: 11px;"></span>
+      </div>
+    `).join('');
+
+    container.innerHTML = `
+      <div class="dashboard-wrapper" aria-busy="true">
+        <!-- Keep Period Navigator visible so user sees target month immediately -->
+        <div class="dashboard-top-bar">
+          <div class="dashboard-top-controls">
+            <div class="period-navigator">
+              <button
+                type="button"
+                class="btn-icon period-arrow ${!canGoPrev ? 'disabled' : ''}"
+                id="btn-prev-month"
+                title="${!canGoPrev ? `Account created in ${creationMonthLabel}. Cannot navigate to earlier months.` : 'Previous Month'}"
+                ${!canGoPrev ? 'disabled' : ''}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <div class="period-current-badge">
+                <span class="period-month font-semibold">${currentMonthName}</span>
+                <span class="period-year font-mono">${this.selectedYear}</span>
+              </div>
+              <button type="button" class="btn-icon period-arrow" id="btn-next-month" title="Next Month">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" class="btn btn-secondary btn-sm btn-refresh-compact" id="btn-refresh-dashboard" disabled aria-label="Refreshing">
+              <svg class="icon-spin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+              <span class="refresh-btn-label">Refresh</span>
+            </button>
+          </div>
+
+          <div class="period-expense-summary">
+            <span class="period-expense-label">Total expenses of this month</span>
+            <span class="skeleton skeleton-line" style="width: 72px; height: 15px;"></span>
+          </div>
+        </div>
+
+        <!-- Metric Cards Skeleton -->
+        <section class="fintech-metrics-grid">
+          ${metricSkeletons}
+        </section>
+
+        <!-- Budget Allocation Skeleton -->
+        <section class="card budget-allocation-card">
+          <div class="allocation-card-header">
+            <div class="allocation-card-title-group" style="flex: 1;">
+              <span class="skeleton skeleton-box-icon" style="width: 44px; height: 44px; border-radius: var(--radius-lg);"></span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 0.4rem;">
+                <span class="skeleton skeleton-line" style="width: 55%; height: 16px;"></span>
+                <span class="skeleton skeleton-line" style="width: 40%; height: 12px;"></span>
+              </div>
+            </div>
+            <span class="skeleton skeleton-pill" style="width: 120px; height: 26px;"></span>
+          </div>
+          <div class="allocation-buckets-grid">
+            ${Array.from({ length: 3 }, () => `
+              <div class="allocation-bucket-item" style="gap: 0.65rem;">
+                <span class="skeleton skeleton-line" style="width: 70%; height: 13px;"></span>
+                <span class="skeleton skeleton-line" style="width: 100%; height: 8px; border-radius: 999px;"></span>
+                <span class="skeleton skeleton-line" style="width: 55%; height: 15px;"></span>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Charts Skeleton -->
+        <section class="charts-grid">
+          <div class="card chart-card">
+            <div class="chart-card-header">
+              <span class="skeleton skeleton-line" style="width: 52%; height: 16px;"></span>
+              <span class="skeleton skeleton-pill" style="width: 110px; height: 26px;"></span>
+            </div>
+            ${this.renderChartBarSkeleton()}
+          </div>
+
+          <div class="card chart-card">
+            <div class="chart-card-header">
+              <span class="skeleton skeleton-line" style="width: 52%; height: 16px;"></span>
+              <span class="skeleton skeleton-pill" style="width: 110px; height: 26px;"></span>
+            </div>
+            ${this.renderChartBarSkeleton()}
+          </div>
+
+          <div class="card chart-card category-breakdown-card">
+            <div class="chart-card-header">
+              <span class="skeleton skeleton-line" style="width: 48%; height: 16px;"></span>
+              <span class="skeleton skeleton-pill" style="width: 96px; height: 26px;"></span>
+            </div>
+            ${this.renderDonutSkeleton()}
+          </div>
+        </section>
+
+        <!-- Recent Transactions Skeleton -->
+        <div class="card" id="recent-transactions-card" style="margin-top: 1.5rem;">
+          <div class="card-header flex items-center justify-between flex-wrap gap-2">
+            <span class="skeleton skeleton-line" style="width: 180px; height: 18px;"></span>
+            <span class="skeleton skeleton-pill" style="width: 82px; height: 22px;"></span>
+          </div>
+          ${this.renderTransactionsSkeleton(4)}
+        </div>
+      </div>
+    `;
+
+    this.bindPeriodNavigationEvents();
+  },
+
+  bindPeriodNavigationEvents() {
+    const btnPrevMonth = document.getElementById('btn-prev-month');
+    const btnNextMonth = document.getElementById('btn-next-month');
+
+    if (btnPrevMonth) {
+      btnPrevMonth.onclick = async () => {
+        if (window.AuthService && !window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth)) {
+          const creationMonthLabel = window.AuthService.getAccountCreationMonthLabel();
+          window.Toast.show('Month Restricted', `Your account was created in ${creationMonthLabel}. You cannot view earlier months.`, 'warning');
+          return;
+        }
+
+        if (this.selectedMonth === 1) {
+          this.selectedMonth = 12;
+          this.selectedYear -= 1;
+        } else {
+          this.selectedMonth -= 1;
+        }
+        await this.loadDashboardData();
+      };
+    }
+
+    if (btnNextMonth) {
+      btnNextMonth.onclick = async () => {
+        if (this.selectedMonth === 12) {
+          this.selectedMonth = 1;
+          this.selectedYear += 1;
+        } else {
+          this.selectedMonth += 1;
+        }
+        await this.loadDashboardData();
+      };
+    }
+  },
+
   /**
    * Fetch all dashboard datasets concurrently from expense-tracker-be
    */
@@ -194,21 +411,18 @@ window.DashboardView = {
       return;
     }
 
+    const requestId = (this._dashboardRequestId || 0) + 1;
+    this._dashboardRequestId = requestId;
+
     try {
       this.isLoading = true;
-      const container = this.getContainer();
-      if (container && !this.summaryData) {
-        container.innerHTML = `
-          <div class="dashboard-loading-state" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 380px; gap: 1rem; color: var(--text-secondary);">
-            <div class="spinner" style="width: 36px; height: 36px;"></div>
-            <p style="font-size: 0.95rem; font-weight: 500;">Loading live analytics & graphs...</p>
-          </div>
-        `;
-      }
+      this.renderDashboardSkeleton();
 
       if (window.AuthService && !window.AuthService.getAccountCreationDate()) {
         await window.AuthService.fetchProfile().catch(() => null);
       }
+
+      if (this._dashboardRequestId !== requestId) return;
 
       const targetMonthStr = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
       const { startDate, endDate } = this.getSelectedMonthDateRange();
@@ -345,12 +559,18 @@ window.DashboardView = {
     } catch (err) {
       console.warn('Dashboard data fetch note:', err.message);
     } finally {
-      this.isLoading = false;
-      this.render();
+      if (this._dashboardRequestId === requestId) {
+        this.isLoading = false;
+        this.render();
+      }
     }
   },
 
   render() {
+    if (this.isLoading) {
+      this.renderDashboardSkeleton();
+      return;
+    }
     const container = this.getContainer();
     if (!container) return;
 
@@ -1462,38 +1682,7 @@ window.DashboardView = {
     if (!container) return;
 
     // 1. Month Navigation
-    const btnPrevMonth = document.getElementById('btn-prev-month');
-    const btnNextMonth = document.getElementById('btn-next-month');
-
-    if (btnPrevMonth) {
-      btnPrevMonth.onclick = async () => {
-        if (window.AuthService && !window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth)) {
-          const creationMonthLabel = window.AuthService.getAccountCreationMonthLabel();
-          window.Toast.show('Month Restricted', `Your account was created in ${creationMonthLabel}. You cannot view earlier months.`, 'warning');
-          return;
-        }
-
-        if (this.selectedMonth === 1) {
-          this.selectedMonth = 12;
-          this.selectedYear -= 1;
-        } else {
-          this.selectedMonth -= 1;
-        }
-        await this.loadDashboardData();
-      };
-    }
-
-    if (btnNextMonth) {
-      btnNextMonth.onclick = async () => {
-        if (this.selectedMonth === 12) {
-          this.selectedMonth = 1;
-          this.selectedYear += 1;
-        } else {
-          this.selectedMonth += 1;
-        }
-        await this.loadDashboardData();
-      };
-    }
+    this.bindPeriodNavigationEvents();
 
     // 2. Refresh Button
     const refreshBtn = document.getElementById('btn-refresh-dashboard');
@@ -1541,9 +1730,11 @@ window.DashboardView = {
         const mode = pill.getAttribute('data-trend-mode');
         if (mode && mode !== this.trendsViewMode) {
           this.trendsViewMode = mode;
+          trendPills.forEach(p => p.classList.toggle('active', p === pill));
 
           if (mode === 'yearly' && !this.yearlyTrendsData) {
-            window.Toast.show('Loading Multi-Year Data...', 'Aggregating year-over-year expenses...', 'info', 1000);
+            const trendContainer = document.getElementById('monthly-trend-chart-container');
+            if (trendContainer) trendContainer.innerHTML = this.renderChartBarSkeleton();
             const yRes = await window.DashboardService.getExpensesByYear().catch(() => null);
             if (yRes?.success) this.yearlyTrendsData = yRes.data || [];
           }
@@ -1565,7 +1756,6 @@ window.DashboardView = {
               : 'Year-over-year expense totals';
           }
 
-          trendPills.forEach(p => p.classList.toggle('active', p === pill));
           this.renderCharts();
         }
       };
@@ -1578,8 +1768,11 @@ window.DashboardView = {
         const mode = pill.getAttribute('data-savings-mode');
         if (mode && mode !== this.savingsTrendsViewMode) {
           this.savingsTrendsViewMode = mode;
+          savingsPills.forEach(p => p.classList.toggle('active', p === pill));
 
           if (mode === 'yearly') {
+            const savingsContainer = document.getElementById('monthly-savings-chart-container');
+            if (savingsContainer) savingsContainer.innerHTML = this.renderChartBarSkeleton();
             const ysRes = await window.DashboardService.getSavingsByYear().catch(() => null);
             if (ysRes?.success) this.yearlySavingsData = ysRes.data || [];
           }
@@ -1601,7 +1794,6 @@ window.DashboardView = {
               : 'Year-over-year net retained surplus';
           }
 
-          savingsPills.forEach(p => p.classList.toggle('active', p === pill));
           this.renderCharts();
         }
       };
@@ -1614,16 +1806,23 @@ window.DashboardView = {
         const period = pill.getAttribute('data-cat-period');
         if (period && period !== this.categoryPeriod) {
           this.categoryPeriod = period;
-          const res = await window.DashboardService.getCategoryBreakdown(this.categoryPeriod, this.selectedYear, this.selectedMonth);
+          periodPills.forEach(p => p.classList.toggle('active', p === pill));
+          const donutContainer = document.getElementById('category-donut-chart-container');
+          if (donutContainer) donutContainer.innerHTML = this.renderDonutSkeleton();
+
+          const res = await window.DashboardService.getCategoryBreakdown(this.categoryPeriod, this.selectedYear, this.selectedMonth).catch(() => null);
           if (res?.success) {
             this.categoryData = res.data || [];
-            const donutContainer = document.getElementById('category-donut-chart-container');
+            const total = (this.categoryData || []).reduce((acc, c) => acc + (Number(c.totalAmount) || 0), 0);
+            if (donutContainer && window.AppCharts) {
+              window.AppCharts.renderCategoryDonutChart(donutContainer, this.categoryData, total);
+            }
+          } else {
             const total = (this.categoryData || []).reduce((acc, c) => acc + (Number(c.totalAmount) || 0), 0);
             if (donutContainer && window.AppCharts) {
               window.AppCharts.renderCategoryDonutChart(donutContainer, this.categoryData, total);
             }
           }
-          periodPills.forEach(p => p.classList.toggle('active', p === pill));
         }
       };
     });
@@ -2015,6 +2214,16 @@ window.DashboardView = {
     const listContainer = document.getElementById('transactions-container');
     const badge = document.getElementById('expense-count-badge');
 
+    const filterReqId = (this._filterRequestId || 0) + 1;
+    this._filterRequestId = filterReqId;
+
+    if (listContainer) {
+      listContainer.innerHTML = this.renderTransactionsSkeleton(4);
+    }
+    if (badge) {
+      badge.textContent = 'Loading...';
+    }
+
     try {
       const { startDate, endDate } = this.getSelectedMonthDateRange();
       const res = await window.ExpenseService.getExpenses({
@@ -2027,6 +2236,8 @@ window.DashboardView = {
         endDate
       });
 
+      if (this._filterRequestId !== filterReqId) return;
+
       if (res?.success) {
         this.expensesList = res.expenses || [];
         if (listContainer) {
@@ -2036,9 +2247,25 @@ window.DashboardView = {
         if (badge) {
           badge.textContent = `${this.expensesList.length} Records`;
         }
+      } else {
+        if (listContainer) {
+          listContainer.innerHTML = this.renderTransactionCards(this.expensesList);
+          this.bindTransactionActionButtons();
+        }
+        if (badge) {
+          badge.textContent = `${this.expensesList.length} Records`;
+        }
       }
     } catch (err) {
+      if (this._filterRequestId !== filterReqId) return;
       console.warn('Filter expenses error:', err);
+      if (listContainer) {
+        listContainer.innerHTML = this.renderTransactionCards(this.expensesList);
+        this.bindTransactionActionButtons();
+      }
+      if (badge) {
+        badge.textContent = `${this.expensesList.length} Records`;
+      }
     }
   },
 

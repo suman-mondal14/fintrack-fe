@@ -91,6 +91,7 @@ window.ProfileView = {
     this._loadPromise = (async () => {
       try {
         this.isLoading = true;
+        this.renderProfileSkeleton();
 
         // 1. Fetch Personal Details (GET /api/auth/profile)
         await window.AuthService.fetchProfile().catch(e => console.warn('Auth profile fetch:', e.message));
@@ -172,10 +173,20 @@ window.ProfileView = {
       }
     }
 
+    const reqId = (this._planRequestId || 0) + 1;
+    this._planRequestId = reqId;
     const monthStr = this.getSelectedMonthString();
-    window.Toast.show('Loading Plan...', `Fetching details for ${this.getSelectedMonthLabel()}`, 'info', 1000);
-    await this.loadMonthPlan(monthStr);
-    this.render();
+
+    this.isLoading = true;
+    this.renderProfileSkeleton();
+    try {
+      await this.loadMonthPlan(monthStr);
+    } finally {
+      if (this._planRequestId === reqId) {
+        this.isLoading = false;
+        this.render();
+      }
+    }
   },
 
   /**
@@ -185,8 +196,20 @@ window.ProfileView = {
     const now = new Date();
     this.selectedYear = now.getFullYear();
     this.selectedMonth = now.getMonth() + 1;
-    await this.loadMonthPlan(this.getSelectedMonthString());
-    this.render();
+
+    const reqId = (this._planRequestId || 0) + 1;
+    this._planRequestId = reqId;
+
+    this.isLoading = true;
+    this.renderProfileSkeleton();
+    try {
+      await this.loadMonthPlan(this.getSelectedMonthString());
+    } finally {
+      if (this._planRequestId === reqId) {
+        this.isLoading = false;
+        this.render();
+      }
+    }
   },
 
   /**
@@ -199,7 +222,8 @@ window.ProfileView = {
     }
 
     try {
-      window.Toast.show('Searching Prior Plans...', 'Looking up your recent financial plan...', 'info', 1500);
+      this.isLoading = true;
+      this.renderProfileSkeleton();
 
       // 1. Try immediate preceding month
       let prevM = this.selectedMonth - 1;
@@ -228,6 +252,8 @@ window.ProfileView = {
       }
 
       if (!sourceProfile) {
+        this.isLoading = false;
+        this.render();
         window.Toast.show('No Prior Plan Found', 'No earlier financial plan exists in your account to copy from. Please configure this month below.', 'warning');
         return;
       }
@@ -239,15 +265,122 @@ window.ProfileView = {
       this.tempInvestments = Array.isArray(sourceProfile.investments) ? JSON.parse(JSON.stringify(sourceProfile.investments)) : [];
       this.tempWishExpenses = Array.isArray(sourceProfile.wishExpenses) ? JSON.parse(JSON.stringify(sourceProfile.wishExpenses)) : [];
 
+      this.isLoading = false;
       this.render();
       window.Toast.show('Plan Copied!', `Filled structure from ${sourceLabel}. Adjust amounts as needed and tap "Save" to finalize for ${this.getSelectedMonthLabel()}.`, 'success', 4000);
     } catch (err) {
       console.error('Copy plan error:', err);
+      this.isLoading = false;
+      this.render();
       window.Toast.show('Copy Error', 'Failed to copy plan from prior month.', 'error');
     }
   },
 
+  renderProfileSkeleton() {
+    const container = this.getContainer();
+    if (!container) return;
+
+    const isCurrent = this.isCurrentMonth();
+    const monthLabel = this.getSelectedMonthLabel();
+    const canGoPrev = window.AuthService ? window.AuthService.canGoPreviousMonth(this.selectedYear, this.selectedMonth) : true;
+    const creationMonthLabel = window.AuthService ? window.AuthService.getAccountCreationMonthLabel() : '';
+
+    const sectionSkeleton = `
+      <div class="card">
+        <div class="card-header">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 0.4rem;">
+            <span class="skeleton skeleton-line" style="width: 48%; height: 17px;"></span>
+            <span class="skeleton skeleton-line" style="width: 68%; height: 12px;"></span>
+          </div>
+          <span class="skeleton skeleton-pill" style="width: 72px; height: 22px;"></span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <span class="skeleton skeleton-line" style="width: 100%; height: 38px; border-radius: var(--radius-md);"></span>
+          <div class="grid-cols-2">
+            <span class="skeleton skeleton-line" style="width: 100%; height: 38px; border-radius: var(--radius-md);"></span>
+            <span class="skeleton skeleton-line" style="width: 100%; height: 38px; border-radius: var(--radius-md);"></span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = `
+      <div class="profile-container" aria-busy="true">
+        <div class="profile-hero">
+          <div class="profile-hero-left">
+            <span class="skeleton-dark skeleton-circle" style="width: 54px; height: 54px;"></span>
+            <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+              <span class="skeleton-dark skeleton-line" style="width: 140px; height: 18px;"></span>
+              <span class="skeleton-dark skeleton-line" style="width: 190px; height: 12px;"></span>
+            </div>
+          </div>
+          <div class="profile-hero-actions">
+            <span class="skeleton-dark skeleton-pill" style="width: 86px; height: 32px; border-radius: var(--radius-md);"></span>
+          </div>
+        </div>
+
+        <div class="profile-month-bar">
+          <div class="profile-month-nav">
+            <button
+              type="button"
+              class="btn-icon month-nav-btn ${!canGoPrev ? 'disabled' : ''}"
+              id="btn-profile-prev-month"
+              title="${!canGoPrev ? `Account created in ${creationMonthLabel}. Cannot view earlier months.` : 'Previous Month'}"
+              ${!canGoPrev ? 'disabled' : ''}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div class="profile-month-display">
+              <div class="profile-month-title">
+                <span class="month-name font-semibold">${monthLabel}</span>
+                ${isCurrent ? '<span class="badge badge-primary current-tag">Current Month</span>' : ''}
+              </div>
+              <span class="month-subtitle text-secondary">Loading financial plan...</span>
+            </div>
+            <button type="button" class="btn-icon month-nav-btn" id="btn-profile-next-month" title="Next Month">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="profile-layout-grid">
+          <div class="flex flex-col gap-6">
+            ${sectionSkeleton}
+            ${sectionSkeleton}
+            ${sectionSkeleton}
+          </div>
+
+          <div class="financial-summary-card">
+            <div class="summary-header">
+              <h3>Monthly Budget Balance</h3>
+              <p>Loading for ${monthLabel}...</p>
+            </div>
+            ${Array.from({ length: 6 }, () => `
+              <div class="summary-row">
+                <span class="skeleton-dark skeleton-line" style="width: 48%; height: 12px;"></span>
+                <span class="skeleton-dark skeleton-line" style="width: 24%; height: 13px;"></span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const btnPrevMonth = document.getElementById('btn-profile-prev-month');
+    const btnNextMonth = document.getElementById('btn-profile-next-month');
+    if (btnPrevMonth) btnPrevMonth.onclick = () => this.changeMonth(-1);
+    if (btnNextMonth) btnNextMonth.onclick = () => this.changeMonth(1);
+  },
+
   render() {
+    if (this.isLoading) {
+      this.renderProfileSkeleton();
+      return;
+    }
     const container = this.getContainer();
     if (!container) return;
 
