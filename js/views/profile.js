@@ -15,6 +15,8 @@ window.ProfileView = {
   tempInvestments: [],
   tempWishExpenses: [],
   isLoading: false,
+  isSalaryUnlocked: false,
+  _modalEscHandler: null,
   _hasLoadedSessionData: false,
   _loadPromise: null,
 
@@ -61,8 +63,10 @@ window.ProfileView = {
     this.tempInvestments = [];
     this.tempWishExpenses = [];
     this.isLoading = false;
+    this.isSalaryUnlocked = false;
     this._hasLoadedSessionData = false;
     this._loadPromise = null;
+    this.closeSalaryPasswordModal();
   },
 
   async init() {
@@ -347,13 +351,14 @@ window.ProfileView = {
           </div>
         </div>
 
-        <div class="profile-layout-grid">
+        <div class="profile-layout-grid profile-layout-single">
           <div class="flex flex-col gap-6">
             ${sectionSkeleton}
             ${sectionSkeleton}
             ${sectionSkeleton}
           </div>
 
+          <!-- Monthly Budget Balance skeleton card commented out
           <div class="financial-summary-card">
             <div class="summary-header">
               <h3>Monthly Budget Balance</h3>
@@ -366,6 +371,7 @@ window.ProfileView = {
               </div>
             `).join('')}
           </div>
+          -->
         </div>
       </div>
     `;
@@ -510,8 +516,8 @@ window.ProfileView = {
           </div>
         ` : ''}
 
-        <form id="profile-form">
-          <div class="profile-layout-grid">
+        <form id="profile-form" novalidate>
+          <div class="profile-layout-grid profile-layout-single">
             <!-- LEFT COLUMN: FORM SECTIONS -->
             <div class="flex flex-col gap-6">
 
@@ -582,7 +588,7 @@ window.ProfileView = {
                 </div>
               </div>
 
-              <!-- SECTION B: MONTHLY INCOME & FIXED EMIs (FinancialProfile.monthlyIncome & emis) -->
+              <!-- SECTION B: MONTHLY SALARY / INCOME (FinancialProfile.monthlyIncome) -->
               <div class="card">
                 <div class="card-header">
                   <div>
@@ -591,40 +597,88 @@ window.ProfileView = {
                         <line x1="12" y1="1" x2="12" y2="23"></line>
                         <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
                       </svg>
-                      Monthly Income & Fixed EMI(s)
+                      Monthly Salary / Income
                     </h3>
-                    <p class="card-subtitle">Monthly salary & mandatory fixed loan commitments for ${monthLabel}</p>
+                    <p class="card-subtitle">Monthly salary &amp; primary earnings for ${monthLabel}</p>
                   </div>
-                  <span class="badge badge-primary">Section B</span>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="profile-income">
-                    Monthly Salary / Inflow (₹) *
-                    <span class="label-hint">For ${monthLabel}</span>
-                  </label>
-                  <div class="input-affix-wrapper">
-                    <span class="affix-prefix">₹</span>
-                    <input
-                      type="number"
-                      id="profile-income"
-                      name="monthlyIncome"
-                      class="form-input font-mono font-semibold"
-                      value="${income}"
-                      min="0"
-                      step="100"
-                      placeholder="0"
-                      required
-                      ${isPast ? 'disabled readonly' : ''}
-                    />
+                  <div id="profile-salary-header-actions" class="profile-salary-header-actions">
+                    <button
+                      type="button"
+                      id="btn-lock-profile-salary"
+                      class="btn btn-secondary btn-sm ${this.isSalaryUnlocked ? '' : 'hidden'}"
+                      title="Hide Salary"
+                      aria-label="Hide Salary"
+                    >
+                      ${this.getEyeSvg(true)}
+                      Hide
+                    </button>
+                    <span class="badge badge-primary">Section B</span>
                   </div>
                 </div>
 
-                <!-- Fixed EMIs Dynamic List -->
-                <div style="margin-top: 1.25rem;">
+                <div id="profile-salary-wrap" class="salary-privacy-wrap ${this.isSalaryUnlocked ? '' : 'is-locked'}">
+                  <div
+                    id="profile-salary-content"
+                    class="salary-privacy-content ${this.isSalaryUnlocked ? '' : 'is-locked'}"
+                    ${this.isSalaryUnlocked ? '' : 'aria-hidden="true"'}
+                  >
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" for="profile-income">
+                        Monthly Salary / Inflow (₹) *
+                        <span class="label-hint">For ${monthLabel}</span>
+                      </label>
+                      <div class="input-affix-wrapper">
+                        <span class="affix-prefix">₹</span>
+                        <input
+                          type="${this.isSalaryUnlocked ? 'number' : 'password'}"
+                          id="profile-income"
+                          name="monthlyIncome"
+                          class="form-input font-mono font-semibold"
+                          value="${income}"
+                          min="0"
+                          step="any"
+                          placeholder="0"
+                          required
+                          ${!this.isSalaryUnlocked ? 'tabindex="-1" aria-hidden="true"' : ''}
+                          ${isPast ? 'disabled readonly' : ''}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="profile-salary-unlock-overlay" class="salary-unlock-overlay ${this.isSalaryUnlocked ? 'hidden' : ''}">
+                    <p class="salary-unlock-hint">Salary details are hidden for privacy</p>
+                    <button type="button" id="btn-unlock-profile-salary" class="btn btn-primary btn-sm">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                      </svg>
+                      Unlock Salary
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION C: FIXED MONTHLY EMIs (FinancialProfile.emis) -->
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                      </svg>
+                      Fixed Monthly EMIs
+                    </h3>
+                    <p class="card-subtitle">Mandatory fixed loan commitments for ${monthLabel}</p>
+                  </div>
+                  <span class="badge badge-danger">Section C</span>
+                </div>
+
+                <div>
                   <div class="plan-section-header">
                     <div>
-                      <h4>Fixed Monthly EMIs</h4>
+                      <h4>Active EMI Mandates</h4>
                       <p>Title, Amount (₹) and Due Date</p>
                     </div>
                     ${!isPast ? `
@@ -649,7 +703,7 @@ window.ProfileView = {
                 </div>
               </div>
 
-              <!-- SECTION C: POCKET MONEY & WISH EXPENSES (pocketMoneyAllocation & wishExpenses) -->
+              <!-- SECTION D: EXPENSES PLAN (pocketMoneyAllocation & wishExpenses) -->
               <div class="card">
                 <div class="card-header">
                   <div>
@@ -659,11 +713,11 @@ window.ProfileView = {
                         <line x1="3" y1="6" x2="21" y2="6"></line>
                         <path d="M16 10a4 4 0 0 1-8 0"></path>
                       </svg>
-                      Pocket Money & Wish Expenses
+                      Expenses Plan
                     </h3>
-                    <p class="card-subtitle">Active flexible spending pool for shopping and day-to-day cash</p>
+                    <p class="card-subtitle">Pocket Money &amp; Wish Expenses</p>
                   </div>
-                  <span class="badge badge-success">Section C</span>
+                  <span class="badge badge-success">Section D</span>
                 </div>
 
                 <div class="form-group">
@@ -680,7 +734,7 @@ window.ProfileView = {
                       class="form-input font-mono font-semibold"
                       value="${pocketMoney}"
                       min="0"
-                      step="100"
+                      step="any"
                       placeholder="0"
                       required
                       ${isPast ? 'disabled readonly' : ''}
@@ -691,10 +745,7 @@ window.ProfileView = {
                 <!-- Wish Expenses Dynamic List -->
                 <div style="margin-top: 1.25rem;">
                   <div class="plan-section-header">
-                    <div>
-                      <h4>Wish Expenses (Amazon, Flipkart, Wishlist)</h4>
-                      <p>Title, Estimated Amount (₹) and Priority</p>
-                    </div>
+                    <span class="form-label" style="margin: 0;">Wish Expenses (₹)</span>
                     ${!isPast ? `
                       <button type="button" id="btn-add-wish-row" class="btn btn-secondary btn-sm">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -717,7 +768,7 @@ window.ProfileView = {
                 </div>
               </div>
 
-              <!-- SECTION D: INVESTMENTS & SAVINGS (investments) -->
+              <!-- SECTION E: INVESTMENTS & SAVINGS (investments) -->
               <div class="card">
                 <div class="card-header">
                   <div>
@@ -729,15 +780,11 @@ window.ProfileView = {
                     </h3>
                     <p class="card-subtitle">Wealth building plans (Post Office, Mutual Funds, Stocks, RD, PPF)</p>
                   </div>
-                  <span class="badge badge-purple">Section D</span>
+                  <span class="badge badge-purple">Section E</span>
                 </div>
 
-                <div class="plan-section-header">
-                  <div>
-                    <h4>Investments & Recurring Deposits</h4>
-                    <p>Post Office, Mutual Funds, Bank RD, Stocks, Chit Funds, PPF</p>
-                  </div>
-                  ${!isPast ? `
+                ${!isPast ? `
+                  <div class="plan-section-header" style="justify-content: flex-start;">
                     <button type="button" id="btn-add-inv-row" class="btn btn-secondary btn-sm">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -745,8 +792,8 @@ window.ProfileView = {
                       </svg>
                       Add Investment / Plan
                     </button>
-                  ` : ''}
-                </div>
+                  </div>
+                ` : ''}
 
                 <div id="inv-rows-container" class="plan-list-wrapper">
                   ${this.renderInvestmentRows()}
@@ -758,9 +805,26 @@ window.ProfileView = {
                 </div>
               </div>
 
+              <div class="profile-bottom-actions">
+                ${isPast ? `
+                  <div class="btn btn-secondary" style="opacity: 0.7; cursor: not-allowed;">
+                    Past Month (Read-Only)
+                  </div>
+                ` : `
+                  <button type="button" id="btn-save-profile-bottom" class="btn btn-primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                      <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                      <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    Save Plan for ${monthLabel}
+                  </button>
+                `}
+              </div>
+
             </div>
 
-            <!-- RIGHT COLUMN: LIVE FINANCIAL HEALTH SIDEBAR -->
+            <!-- RIGHT COLUMN: LIVE FINANCIAL HEALTH SIDEBAR (Commented out as requested)
             <div class="financial-summary-card">
               <div class="summary-header">
                 <h3>Monthly Budget Balance</h3>
@@ -820,6 +884,7 @@ window.ProfileView = {
                 </button>
               `}
             </div>
+            -->
           </div>
         </form>
       </div>
@@ -929,7 +994,7 @@ window.ProfileView = {
             class="form-input font-mono font-semibold emi-amount-input"
             value="${Number(emi.amount) || 0}"
             min="0"
-            step="100"
+            step="any"
             placeholder="0"
             required
             ${isPast ? 'disabled readonly' : ''}
@@ -994,7 +1059,7 @@ window.ProfileView = {
             class="form-input font-mono font-semibold wish-amount-input"
             value="${Number(w.estimatedAmount) || 0}"
             min="0"
-            step="100"
+            step="any"
             placeholder="0"
             required
             ${isPast ? 'disabled readonly' : ''}
@@ -1054,7 +1119,7 @@ window.ProfileView = {
             class="form-input font-mono font-semibold inv-amount-input"
             value="${Number(inv.amount) || 0}"
             min="0"
-            step="100"
+            step="any"
             placeholder="0"
             required
             ${isPast ? 'disabled readonly' : ''}
@@ -1186,7 +1251,20 @@ window.ProfileView = {
     const btnAddWish = document.getElementById('btn-add-wish-row');
     const btnAddInv = document.getElementById('btn-add-inv-row');
     const btnSaveTop = document.getElementById('btn-save-profile-top');
+    const btnSaveBottom = document.getElementById('btn-save-profile-bottom');
     const btnProfileLogout = document.getElementById('btn-profile-logout');
+    const btnUnlockSalary = document.getElementById('btn-unlock-profile-salary');
+    const btnLockSalary = document.getElementById('btn-lock-profile-salary');
+
+    if (btnUnlockSalary) {
+      btnUnlockSalary.onclick = () => this.openSalaryPasswordModal();
+    }
+    if (btnLockSalary) {
+      btnLockSalary.onclick = () => {
+        this.isSalaryUnlocked = false;
+        this.updateSalaryPrivacyUI();
+      };
+    }
 
     // Month Navigation buttons
     const btnPrevMonth = document.getElementById('btn-profile-prev-month');
@@ -1312,6 +1390,221 @@ window.ProfileView = {
       btnSaveTop.onclick = (e) => {
         e.preventDefault();
         handleSave();
+      };
+    }
+
+    if (btnSaveBottom) {
+      btnSaveBottom.onclick = (e) => {
+        e.preventDefault();
+        handleSave();
+      };
+    }
+  },
+
+  getModalRoot() {
+    let root = document.getElementById('profile-modal-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'profile-modal-root';
+      document.body.appendChild(root);
+    }
+    return root;
+  },
+
+  getEyeSvg(isVisible) {
+    if (isVisible) {
+      return `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>
+      `;
+    }
+    return `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </svg>
+    `;
+  },
+
+  updateSalaryPrivacyUI() {
+    const wrap = document.getElementById('profile-salary-wrap');
+    const content = document.getElementById('profile-salary-content');
+    const overlay = document.getElementById('profile-salary-unlock-overlay');
+    const lockBtn = document.getElementById('btn-lock-profile-salary');
+    const incomeInput = document.getElementById('profile-income');
+
+    if (wrap) wrap.classList.toggle('is-locked', !this.isSalaryUnlocked);
+    if (content) {
+      content.classList.toggle('is-locked', !this.isSalaryUnlocked);
+      if (this.isSalaryUnlocked) {
+        content.removeAttribute('aria-hidden');
+      } else {
+        content.setAttribute('aria-hidden', 'true');
+      }
+    }
+    if (overlay) overlay.classList.toggle('hidden', this.isSalaryUnlocked);
+    if (lockBtn) lockBtn.classList.toggle('hidden', !this.isSalaryUnlocked);
+
+    if (incomeInput) {
+      incomeInput.type = this.isSalaryUnlocked ? 'number' : 'password';
+      if (this.isSalaryUnlocked) {
+        incomeInput.removeAttribute('tabindex');
+        incomeInput.removeAttribute('aria-hidden');
+        if (!incomeInput.disabled) {
+          incomeInput.focus();
+        }
+      } else {
+        incomeInput.setAttribute('tabindex', '-1');
+        incomeInput.setAttribute('aria-hidden', 'true');
+      }
+    }
+  },
+
+  closeSalaryPasswordModal() {
+    const root = document.getElementById('profile-modal-root');
+    if (root) {
+      root.innerHTML = '';
+    }
+    if (this._modalEscHandler) {
+      document.removeEventListener('keydown', this._modalEscHandler);
+      this._modalEscHandler = null;
+    }
+  },
+
+  openSalaryPasswordModal() {
+    let showPwd = false;
+    const root = this.getModalRoot();
+    root.innerHTML = `
+      <div class="ft-modal-backdrop" id="profile-salary-password-modal" role="dialog" aria-modal="true" aria-labelledby="profile-salary-modal-title">
+        <div class="ft-modal-card ft-modal-compact ft-modal-confirm">
+          <div class="ft-modal-header">
+            <div class="ft-modal-title-wrap">
+              <div class="ft-modal-icon edit">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 id="profile-salary-modal-title">Verify Password</h3>
+                <p>Enter your login password to unlock salary</p>
+              </div>
+            </div>
+            <button type="button" class="btn-icon ft-modal-close" id="btn-close-profile-salary-modal" aria-label="Close">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <form id="profile-salary-verify-form">
+            <div class="ft-modal-body">
+              <div id="profile-salary-pwd-error" class="ft-modal-error hidden" role="alert"></div>
+
+              <div class="form-group">
+                <label class="form-label" for="profile-salary-verify-password">Login Password *</label>
+                <div class="password-input-wrapper">
+                  <input
+                    type="password"
+                    id="profile-salary-verify-password"
+                    name="password"
+                    class="form-input"
+                    placeholder="Enter your account password"
+                    autocomplete="current-password"
+                    required
+                  />
+                  <button type="button" class="password-toggle-btn" id="btn-toggle-profile-salary-pwd" aria-label="Toggle password visibility">
+                    ${this.getEyeSvg(false)}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ft-modal-footer">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-profile-salary-modal">Cancel</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-profile-salary-verify">Unlock Salary</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const backdrop = document.getElementById('profile-salary-password-modal');
+    const closeBtn = document.getElementById('btn-close-profile-salary-modal');
+    const cancelBtn = document.getElementById('btn-cancel-profile-salary-modal');
+    const form = document.getElementById('profile-salary-verify-form');
+    const pwdInput = document.getElementById('profile-salary-verify-password');
+    const toggleBtn = document.getElementById('btn-toggle-profile-salary-pwd');
+    const errorEl = document.getElementById('profile-salary-pwd-error');
+    const submitBtn = document.getElementById('btn-submit-profile-salary-verify');
+
+    if (closeBtn) closeBtn.onclick = () => this.closeSalaryPasswordModal();
+    if (cancelBtn) cancelBtn.onclick = () => this.closeSalaryPasswordModal();
+    if (backdrop) {
+      backdrop.onclick = (e) => {
+        if (e.target === backdrop) this.closeSalaryPasswordModal();
+      };
+    }
+
+    if (this._modalEscHandler) {
+      document.removeEventListener('keydown', this._modalEscHandler);
+    }
+    this._modalEscHandler = (e) => {
+      if (e.key === 'Escape') this.closeSalaryPasswordModal();
+    };
+    document.addEventListener('keydown', this._modalEscHandler);
+
+    if (toggleBtn && pwdInput) {
+      toggleBtn.onclick = () => {
+        showPwd = !showPwd;
+        pwdInput.type = showPwd ? 'text' : 'password';
+        toggleBtn.innerHTML = this.getEyeSvg(showPwd);
+      };
+    }
+
+    setTimeout(() => pwdInput?.focus(), 40);
+
+    if (form) {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const password = pwdInput?.value || '';
+
+        if (!password) {
+          if (errorEl) {
+            errorEl.textContent = 'Please enter your login password.';
+            errorEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        try {
+          if (errorEl) errorEl.classList.add('hidden');
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Verifying...';
+          }
+
+          await window.AuthService.verifyPassword(password);
+          this.isSalaryUnlocked = true;
+          this.closeSalaryPasswordModal();
+          this.updateSalaryPrivacyUI();
+        } catch (err) {
+          if (errorEl) {
+            errorEl.textContent = err.message || 'Incorrect password. Please try again.';
+            errorEl.classList.remove('hidden');
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Unlock Salary';
+          }
+          if (pwdInput) {
+            pwdInput.focus();
+            pwdInput.select();
+          }
+        }
       };
     }
   },

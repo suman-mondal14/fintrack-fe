@@ -476,6 +476,10 @@
   min-width: 0;
 }
 
+.profile-layout-grid.profile-layout-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* ==========================================================================
    Responsive Breakpoints & Phone Optimizations
    ========================================================================== */
