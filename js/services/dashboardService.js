@@ -108,6 +108,26 @@ window.DashboardService = {
     }
 
     return await window.ApiClient.get('/dashboard/savings-by-year');
+  },
+
+  /**
+   * Fetch day-by-day aggregated expenses for a specific month
+   * @param {number} year
+   * @param {number} month (1-12)
+   * @returns {Promise<Object>} { success, year, month, daysInMonth, monthTotal, data: [ { day, date, totalAmount, count } ] }
+   */
+  async getExpensesByDay(year, month) {
+    if (!window.AuthService || !window.AuthService.isAuthenticated()) {
+      return null;
+    }
+
+    const now = new Date();
+    const params = new URLSearchParams({
+      year: year || now.getFullYear(),
+      month: month || (now.getMonth() + 1)
+    });
+
+    return await window.ApiClient.get(`/dashboard/expenses-by-day?${params.toString()}`);
   }
 };
 

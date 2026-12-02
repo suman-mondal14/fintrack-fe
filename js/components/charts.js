@@ -952,5 +952,306 @@ window.AppCharts = {
     `;
 
     this.bindSavingsBarTooltips(container);
+  },
+
+  /**
+   * Compute a clean rounded upper Y-axis bound for line/bar scales
+   * @param {number} rawMax
+   * @returns {number}
+   */
+  getNiceChartMax(rawMax) {
+    const val = Number(rawMax) || 0;
+    if (val <= 0) return 400;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(val)));
+    const normalized = val / magnitude;
+    let niceNorm = 10;
+    if (normalized <= 1.2) niceNorm = 1.2;
+    else if (normalized <= 1.6) niceNorm = 1.6;
+    else if (normalized <= 2) niceNorm = 2;
+    else if (normalized <= 3) niceNorm = 3;
+    else if (normalized <= 4) niceNorm = 4;
+    else if (normalized <= 5) niceNorm = 5;
+    else if (normalized <= 8) niceNorm = 8;
+    const result = Math.ceil(niceNorm * magnitude);
+    return Math.max(result, 100);
+  },
+
+  /**
+   * Render Daily Spending Line Chart for Day 1 .. daysInMonth
+   * @param {HTMLElement} container
+   * @param {Array} dailyData [{ day, date, totalAmount, count }]
+   * @param {number} year
+   * @param {number} month (1-12)
+   */
+  renderDailyLineChart(container, dailyData = [], year = new Date().getFullYear(), month = new Date().getMonth() + 1) {
+    if (!container) return;
+
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const monthNamesShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthShort = monthNamesShort[(month - 1)] || '';
+    const monthPadded = String(month).padStart(2, '0');
+
+    // Normalize continuous 1..daysInMonth array
+    const dayMap = {};
+    (Array.isArray(dailyData) ? dailyData : []).forEach(item => {
+      const d = parseInt(item?.day, 10);
+      if (d >= 1 && d <= daysInMonth) {
+        dayMap[d] = {
+          totalAmount: Number(item.totalAmount) || 0,
+          count: Number(item.count) || 0
+        };
+      }
+    });
+
+    const series = Array.from({ length: daysInMonth }, (_, i) => {
+      const day = i + 1;
+      return {
+        day,
+        date: `${year}-${monthPadded}-${String(day).padStart(2, '0')}`,
+        totalAmount: Math.round((dayMap[day]?.totalAmount || 0) * 100) / 100,
+        count: dayMap[day]?.count || 0
+      };
+    });
+
+    const rawMax = Math.max(...series.map(d => d.totalAmount), 0);
+    const maxAmount = this.getNiceChartMax(rawMax);
+
+    const width = 640;
+    const height = 240;
+    const paddingLeft = 52;
+    const paddingRight = 18;
+    const paddingTop = 24;
+    const paddingBottom = 38;
+
+    const plotWidth = width - paddingLeft - paddingRight;
+    const plotHeight = height - paddingTop - paddingBottom;
+    const baselineY = paddingTop + plotHeight;
+    const stepX = series.length > 1 ? plotWidth / (series.length - 1) : plotWidth;
+
+    const now = new Date();
+    const isCurrentCalendarMonth = year === now.getFullYear() && month === (now.getMonth() + 1);
+    const todayDate = now.getDate();
+
+    const formatYLabel = (val) => {
+      if (val >= 1000) {
+        const k = val / 1000;
+        return `₹${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+      }
+      return `₹${Math.round(val)}`;
+    };
+
+    // Grid lines
+    const gridRatios = [0, 0.25, 0.5, 0.75, 1];
+    const gridSvg = gridRatios.map(ratio => {
+      const y = paddingTop + plotHeight * (1 - ratio);
+      const val = maxAmount * ratio;
+      return `
+        <line
+          x1="${paddingLeft}"
+          y1="${y.toFixed(1)}"
+          x2="${width - paddingRight}"
+          y2="${y.toFixed(1)}"
+          stroke="rgba(226, 232, 240, 0.75)"
+          stroke-dasharray="${ratio === 0 ? 'none' : '3,3'}"
+          stroke-width="1"
+        />
+        <text
+          x="${paddingLeft - 8}"
+          y="${(y + 4).toFixed(1)}"
+          fill="#94a3b8"
+          font-size="10"
+          font-family="var(--font-mono)"
+          text-anchor="end"
+        >${formatYLabel(val)}</text>
+      `;
+    }).join('');
+
+    // Coordinate points for Day 1..daysInMonth
+    const points = series.map((item, idx) => {
+      const x = paddingLeft + (idx * stepX);
+      const ratio = maxAmount > 0 ? Math.min(item.totalAmount / maxAmount, 1) : 0;
+      const y = paddingTop + plotHeight * (1 - ratio);
+      return { ...item, x, y };
+    });
+
+    const linePath = points
+      .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+      .join(' ');
+
+    const areaPath = points.length > 0
+      ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)} L ${points[0].x.toFixed(1)} ${baselineY.toFixed(1)} Z`
+      : '';
+
+    // Clean spaced X-axis day ticks: 1, 5, 10, 15, 20, 25, last day
+    const labelDays = new Set([1, 5, 10, 15, 20, 25, daysInMonth]);
+    const hitWidth = Math.max(stepX, 12);
+
+    const pointsSvg = points.map((pt) => {
+      const isToday = isCurrentCalendarMonth && pt.day === todayDate;
+      const hasSpend = pt.totalAmount > 0;
+      const showLabel = labelDays.has(pt.day);
+
+      return `
+        <g
+          class="daily-point-group ${isToday ? 'is-today' : ''}"
+          data-day="${pt.day}"
+          data-label="${monthShort} ${String(pt.day).padStart(2, '0')}"
+          data-amount="${pt.totalAmount}"
+          data-count="${pt.count}"
+        >
+          <!-- Vertical hover crosshair -->
+          <line
+            class="daily-crosshair"
+            x1="${pt.x.toFixed(1)}"
+            y1="${paddingTop}"
+            x2="${pt.x.toFixed(1)}"
+            y2="${baselineY}"
+            stroke="rgba(99, 102, 241, 0.35)"
+            stroke-width="1"
+            stroke-dasharray="3,3"
+            opacity="0"
+          />
+
+          <!-- Wide invisible hit strip for easy hover/tap -->
+          <rect
+            x="${(pt.x - hitWidth / 2).toFixed(1)}"
+            y="${paddingTop}"
+            width="${hitWidth.toFixed(1)}"
+            height="${plotHeight}"
+            fill="transparent"
+            style="cursor: pointer;"
+          />
+
+          <!-- Visible node point -->
+          <circle
+            class="daily-point-dot ${hasSpend ? 'has-spend' : ''} ${isToday ? 'is-today-dot' : ''}"
+            cx="${pt.x.toFixed(1)}"
+            cy="${pt.y.toFixed(1)}"
+            r="${hasSpend ? (isToday ? 4.5 : 3.5) : (isToday ? 3.5 : 0)}"
+            fill="${isToday ? '#4f46e5' : '#6366f1'}"
+            stroke="#ffffff"
+            stroke-width="1.5"
+          />
+
+          <!-- Hover highlight ring -->
+          <circle
+            class="daily-point-halo"
+            cx="${pt.x.toFixed(1)}"
+            cy="${pt.y.toFixed(1)}"
+            r="6"
+            fill="rgba(99, 102, 241, 0.22)"
+            opacity="0"
+          />
+
+          ${showLabel ? `
+            <text
+              x="${pt.x.toFixed(1)}"
+              y="${height - 14}"
+              fill="${isToday ? '#4f46e5' : '#64748b'}"
+              font-size="10.5"
+              font-weight="${isToday ? '700' : '500'}"
+              font-family="var(--font-mono)"
+              text-anchor="middle"
+            >${pt.day}</text>
+          ` : ''}
+        </g>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div class="chart-wrapper">
+        <svg viewBox="0 0 ${width} ${height}" class="interactive-chart-svg" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="dailyLineAreaGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6366f1" stop-opacity="0.26"/>
+              <stop offset="100%" stop-color="#6366f1" stop-opacity="0.01"/>
+            </linearGradient>
+            <linearGradient id="dailyLineStrokeGradient" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#4f46e5"/>
+              <stop offset="50%" stop-color="#6366f1"/>
+              <stop offset="100%" stop-color="#0ea5e9"/>
+            </linearGradient>
+          </defs>
+
+          ${gridSvg}
+
+          ${areaPath ? `<path d="${areaPath}" fill="url(#dailyLineAreaGradient)"/>` : ''}
+          ${linePath ? `<path d="${linePath}" fill="none" stroke="url(#dailyLineStrokeGradient)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+
+          ${pointsSvg}
+        </svg>
+
+        <div class="chart-tooltip" id="daily-line-tooltip" style="opacity: 0; pointer-events: none;"></div>
+      </div>
+    `;
+
+    this.bindDailyLineTooltips(container);
+  },
+
+  bindDailyLineTooltips(container) {
+    const tooltip = container.querySelector('#daily-line-tooltip');
+    const groups = container.querySelectorAll('.daily-point-group');
+    const wrapper = container.querySelector('.chart-wrapper');
+
+    const hideAll = () => {
+      if (tooltip) tooltip.style.opacity = '0';
+      groups.forEach(g => {
+        const ch = g.querySelector('.daily-crosshair');
+        const hl = g.querySelector('.daily-point-halo');
+        if (ch) ch.setAttribute('opacity', '0');
+        if (hl) hl.setAttribute('opacity', '0');
+      });
+    };
+
+    groups.forEach(group => {
+      const showTooltip = () => {
+        hideAll();
+        const label = group.getAttribute('data-label') || '';
+        const amount = parseFloat(group.getAttribute('data-amount')) || 0;
+        const count = group.getAttribute('data-count') || '0';
+
+        const ch = group.querySelector('.daily-crosshair');
+        const hl = group.querySelector('.daily-point-halo');
+        const dot = group.querySelector('.daily-point-dot');
+        if (ch) ch.setAttribute('opacity', '1');
+        if (hl) hl.setAttribute('opacity', '1');
+
+        if (tooltip && wrapper) {
+          tooltip.innerHTML = `
+            <strong>${label}</strong>
+            <div class="tooltip-amount">${window.AppUtils.formatCurrency(amount)}</div>
+            <div class="tooltip-count">${count} recorded transaction${count === '1' ? '' : 's'}</div>
+          `;
+
+          const targetEl = dot || ch || group;
+          const rect = targetEl.getBoundingClientRect();
+          const containerRect = wrapper.getBoundingClientRect();
+          const rawLeft = rect.left - containerRect.left + rect.width / 2;
+          const top = Math.max(rect.top - containerRect.top - 10, 32);
+
+          // Keep tooltip cleanly inside horizontal card bounds on edge days (Day 1 / Day 31)
+          const pct = containerRect.width > 0 ? (rawLeft / containerRect.width) : 0.5;
+          let tx = '-50%';
+          if (pct < 0.16) tx = '-15%';
+          else if (pct > 0.84) tx = '-85%';
+
+          tooltip.style.transform = `translate(${tx}, -100%)`;
+          tooltip.style.left = `${rawLeft}px`;
+          tooltip.style.top = `${top}px`;
+          tooltip.style.opacity = '1';
+        }
+      };
+
+      group.addEventListener('mouseenter', showTooltip);
+      group.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        showTooltip();
+      }, { passive: false });
+      group.addEventListener('mouseleave', hideAll);
+    });
+
+    if (wrapper) {
+      wrapper.addEventListener('mouseleave', hideAll);
+    }
   }
 };

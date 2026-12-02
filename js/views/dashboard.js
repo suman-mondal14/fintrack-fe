@@ -20,6 +20,8 @@ window.DashboardView = {
   hasMonthPlan: false,
   summaryData: null,
   monthlyTrendsData: null,
+  dailyTrendsData: null,
+  dailyStats: null,
   categoryData: null,
   expensesList: [],
   isLoading: false,
@@ -353,6 +355,14 @@ window.DashboardView = {
             </div>
             ${this.renderDonutSkeleton()}
           </div>
+
+          <div class="card chart-card daily-trend-card">
+            <div class="chart-card-header">
+              <span class="skeleton skeleton-line" style="width: 52%; height: 16px;"></span>
+              <span class="skeleton skeleton-pill" style="width: 96px; height: 26px;"></span>
+            </div>
+            ${this.renderChartBarSkeleton()}
+          </div>
         </section>
 
         <!-- Recent Transactions Skeleton -->
@@ -427,7 +437,7 @@ window.DashboardView = {
 
       const targetMonthStr = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
       const { startDate, endDate } = this.getSelectedMonthDateRange();
-      const [summaryRes, trendsRes, categoryRes, expensesRes, planRes, savingsRes] = await Promise.allSettled([
+      const [summaryRes, trendsRes, categoryRes, expensesRes, planRes, savingsRes, dailyRes] = await Promise.allSettled([
         window.DashboardService.getSummary(this.selectedYear, this.selectedMonth),
         window.DashboardService.getExpensesByMonth(this.selectedYear),
         window.DashboardService.getCategoryBreakdown(this.categoryPeriod, this.selectedYear, this.selectedMonth),
@@ -441,7 +451,10 @@ window.DashboardView = {
           endDate
         }),
         window.FinancialService.getMonthPlan(targetMonthStr),
-        window.DashboardService.getSavingsByMonth(this.selectedYear)
+        window.DashboardService.getSavingsByMonth(this.selectedYear),
+        window.DashboardService.getExpensesByDay
+          ? window.DashboardService.getExpensesByDay(this.selectedYear, this.selectedMonth)
+          : Promise.resolve(null)
       ]);
 
       if (summaryRes.status === 'fulfilled' && summaryRes.value?.success) {
@@ -466,6 +479,14 @@ window.DashboardView = {
         this.expensesList = expensesRes.value.expenses || [];
       } else {
         this.expensesList = [];
+      }
+
+      if (dailyRes && dailyRes.status === 'fulfilled' && dailyRes.value?.success) {
+        this.dailyTrendsData = dailyRes.value.data || [];
+        this.dailyStats = dailyRes.value.stats || null;
+      } else {
+        this.dailyTrendsData = this.buildDailyFallbackFromExpenses(this.selectedYear, this.selectedMonth, this.expensesList);
+        this.dailyStats = null;
       }
 
       if (planRes.status === 'fulfilled' && planRes.value?.success) {
@@ -1440,6 +1461,43 @@ window.DashboardView = {
               <!-- Rendered by window.AppCharts.renderCategoryDonutChart -->
             </div>
           </div>
+
+          <!-- CHART 4: Daily Transaction Line Graph (Days of Selected Month) -->
+          <div class="card chart-card daily-trend-card">
+            <div class="chart-card-header">
+              <div>
+                <h3 class="card-title" style="color: var(--primary-700);">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                  </svg>
+                  <span>Daily Spending Trends</span>
+                </h3>
+                <p class="card-subtitle">Day 1 to ${new Date(this.selectedYear, this.selectedMonth, 0).getDate()} activity (${currentMonthName} ${this.selectedYear})</p>
+              </div>
+            </div>
+
+            <div class="daily-stats-strip" id="daily-stats-strip">
+              <div class="daily-stat-item peak">
+                <span class="daily-stat-label">Peak</span>
+                <span class="daily-stat-value font-mono" id="daily-stat-peak">₹0</span>
+                <span class="daily-stat-meta" id="daily-stat-peak-day"></span>
+              </div>
+              <div class="daily-stat-item lowest">
+                <span class="daily-stat-label">Lowest</span>
+                <span class="daily-stat-value font-mono" id="daily-stat-lowest">₹0</span>
+                <span class="daily-stat-meta" id="daily-stat-lowest-day"></span>
+              </div>
+              <div class="daily-stat-item average">
+                <span class="daily-stat-label">Avg / Day</span>
+                <span class="daily-stat-value font-mono" id="daily-stat-avg">₹0</span>
+                <span class="daily-stat-meta" id="daily-stat-avg-meta"></span>
+              </div>
+            </div>
+
+            <div class="chart-canvas-area" id="daily-line-chart-container">
+              <!-- Rendered by window.AppCharts.renderDailyLineChart -->
+            </div>
+          </div>
         </section>
 
         <!-- 5. RECENT TRANSACTIONS LEDGER -->
@@ -1579,6 +1637,69 @@ window.DashboardView = {
       const totalExpense = (this.categoryData || []).reduce((acc, c) => acc + (Number(c.totalAmount) || 0), 0);
       window.AppCharts.renderCategoryDonutChart(donutContainer, this.categoryData, totalExpense);
     }
+
+    // 4. Daily Transaction Line Chart (Day 1 .. daysInMonth) + Backend-Calculated Stats
+    const dailyContainer = document.getElementById('daily-line-chart-container');
+    if (dailyContainer && window.AppCharts && typeof window.AppCharts.renderDailyLineChart === 'function') {
+      const dailySeries = Array.isArray(this.dailyTrendsData)
+        ? this.dailyTrendsData
+        : this.buildDailyFallbackFromExpenses(this.selectedYear, this.selectedMonth, this.expensesList);
+      window.AppCharts.renderDailyLineChart(dailyContainer, dailySeries, this.selectedYear, this.selectedMonth);
+
+      const stats = this.dailyStats || {
+        peak: { amount: 0, day: null },
+        lowest: { amount: 0, day: null },
+        averagePerDay: 0,
+        activeDays: 0
+      };
+
+      const peakEl = document.getElementById('daily-stat-peak');
+      const peakDayEl = document.getElementById('daily-stat-peak-day');
+      const lowestEl = document.getElementById('daily-stat-lowest');
+      const lowestDayEl = document.getElementById('daily-stat-lowest-day');
+      const avgEl = document.getElementById('daily-stat-avg');
+      const avgMetaEl = document.getElementById('daily-stat-avg-meta');
+
+      const peakAmt = Number(stats.peak?.amount) || 0;
+      const lowestAmt = Number(stats.lowest?.amount) || 0;
+      const avgAmt = Number(stats.averagePerDay) || 0;
+
+      if (peakEl) peakEl.textContent = window.AppUtils.formatCurrency(peakAmt);
+      if (peakDayEl) peakDayEl.textContent = stats.peak?.day ? `Day ${stats.peak.day}` : 'No spend';
+
+      if (lowestEl) lowestEl.textContent = window.AppUtils.formatCurrency(lowestAmt);
+      if (lowestDayEl) lowestDayEl.textContent = stats.lowest?.day ? `Day ${stats.lowest.day}` : 'No spend';
+
+      if (avgEl) avgEl.textContent = window.AppUtils.formatCurrency(avgAmt);
+      if (avgMetaEl) avgMetaEl.textContent = stats.daysCounted ? `${stats.daysCounted}d avg` : 'Per day';
+    }
+  },
+
+  buildDailyFallbackFromExpenses(year, month, expenses = []) {
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const dayMap = {};
+    (Array.isArray(expenses) ? expenses : []).forEach(exp => {
+      if (!exp || !exp.date) return;
+      const d = new Date(exp.date);
+      if (isNaN(d.getTime())) return;
+      if (d.getFullYear() === year && (d.getMonth() + 1) === month) {
+        const day = d.getDate();
+        if (!dayMap[day]) dayMap[day] = { totalAmount: 0, count: 0 };
+        dayMap[day].totalAmount += Number(exp.amount) || 0;
+        dayMap[day].count += 1;
+      }
+    });
+
+    const monthPadded = String(month).padStart(2, '0');
+    return Array.from({ length: daysInMonth }, (_, i) => {
+      const day = i + 1;
+      return {
+        day,
+        date: `${year}-${monthPadded}-${String(day).padStart(2, '0')}`,
+        totalAmount: Math.round((dayMap[day]?.totalAmount || 0) * 100) / 100,
+        count: dayMap[day]?.count || 0
+      };
+    });
   },
 
   /**

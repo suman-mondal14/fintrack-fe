@@ -338,33 +338,98 @@
   flex-shrink: 0;
 }
 
-/* 4. Charts Grid: 12-Month Expense Trends + 12-Month Savings Trends + Category Donut */
+/* 4. Charts Grid: 12-Month Expense + Savings + Category Donut + Daily Line Graph */
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
 }
 
-.category-breakdown-card {
-  grid-column: 1 / -1;
+.category-breakdown-card,
+.daily-trend-card {
+  min-width: 0;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1025px) {
   .category-breakdown-card .donut-container {
     flex-direction: row;
     align-items: center;
-    justify-content: space-around;
-    gap: 2.5rem;
-    padding: 0.5rem 1rem;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 0.25rem 0;
+  }
+
+  .category-breakdown-card .donut-graphic-wrap {
+    width: 168px;
+    height: 168px;
+    flex-shrink: 0;
   }
 
   .category-breakdown-card .donut-legend-list {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.65rem 1.5rem;
-    max-height: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    max-height: 205px;
+    overflow-y: auto;
     flex: 1;
+    min-width: 0;
   }
+}
+
+.daily-point-dot {
+  transition: r 0.15s ease, fill 0.15s ease;
+}
+
+.daily-point-group:hover .daily-point-dot,
+.daily-point-group:active .daily-point-dot {
+  r: 5;
+  fill: #4f46e5;
+}
+
+.daily-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.daily-stat-item {
+  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.04rem;
+  min-width: 0;
+}
+
+.daily-stat-label {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.daily-stat-value {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daily-stat-meta {
+  font-size: 0.62rem;
+  color: var(--text-secondary);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chart-card {

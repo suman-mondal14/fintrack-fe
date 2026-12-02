@@ -176,6 +176,8 @@ window.AppNavigation = {
     if (window.DashboardView) {
       window.DashboardView.summaryData = null;
       window.DashboardView.monthlyTrendsData = null;
+      window.DashboardView.dailyTrendsData = null;
+      window.DashboardView.dailyStats = null;
       window.DashboardView.yearlyTrendsData = null;
       window.DashboardView.categoryData = null;
       window.DashboardView.expensesList = [];
