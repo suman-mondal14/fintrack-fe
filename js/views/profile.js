@@ -632,6 +632,7 @@ window.ProfileView = {
                       class="form-input"
                       value="${window.AppUtils.escapeHtml(personal.email || '')}"
                       readonly
+                      disabled
                       style="background-color: var(--bg-surface-subtle); cursor: not-allowed;"
                     />
                   </div>
